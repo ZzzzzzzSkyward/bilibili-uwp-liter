@@ -64,20 +64,34 @@ Get-ChildItem $p -Recurse -Filter *.exe | Select-Object FullName, Length
 
 `<loc>\BiliLiter.exe` = 8192 with `<loc>\entrypoint\BiliLiter.exe` = ~4.28 MB is the good shape. A 4.28 MB exe at the root with no `entrypoint/` cannot start this app.
 
-### Signing and installation certificate prerequisites
+### Signing and installation certificate
 
-Before an authorized release, inspect the certificate actually selected by
-`PackageCertificateThumbprint` in both the UWP csproj and Packages wapproj in the target Windows
-certificate store. Check its validity interval, accessible signing private key and publisher match
-against the package manifest. Verify the emitted MSIX signature and ensure the certificate supplied
-to installers matches that actual signer. Do not assume the tracked `BiliLite.UWP.cer` is the active
-signing certificate or that its dates describe the selected Windows-store certificate.
+The maintainer-authorized development signer is the self-signed `CN=IAdmin`
+(SHA-1 `C0B0BE4DC755D43F60D80D6A64681616771A59F4`), valid until 2126-12-31, with its private key in
+`Cert:\CurrentUser\My`. Both the UWP csproj and the Packages wapproj select it through
+`PackageCertificateThumbprint`; the tracked `src/BiliLite.UWP/BiliLite.UWP.cer` is exported from that
+certificate, so the repo copy and the active signer agree. The issuer/root is trusted in
+`Cert:\CurrentUser\Root` on this account.
 
-Without the Windows store/private-key and actual-package evidence, active signing readiness is
-BLOCKED; a repository certificate inspection alone is not a current signing failure reproduction.
-Reconciliation of certificate material, selected thumbprints, keys or package identity belongs to a
-maintainer's authorized release preparation. See [ROADMAP](../docs/ROADMAP.md) for the recorded
-tracked-certificate discrepancy; do not replace protected signing material as a documentation fix.
+A fresh Windows account must trust the CER before installing a package signed with it:
+
+```powershell
+Import-Certificate -FilePath .\src\BiliLite.UWP\BiliLite.UWP.cer -CertStoreLocation Cert:\CurrentUser\Root
+```
+
+The gitignored `src/BiliLite.UWP/BiliLite.UWP_TemporaryKey.pfx` is a private-key backup of the same
+signer and must be handled as a secret. Builds read the certificate store, not the PFX. The
+certificate has no trusted timestamp chain (self-signed), which is expected for this sideload package.
+
+Always verify the emitted MSIX before distributing it:
+
+```powershell
+signtool verify /pa /v .\BiliLite.Packages_<version>_x64_Test\BiliLite.Packages_<version>_x64.msix
+```
+
+Replacing the signer later requires updating both `PackageCertificateThumbprint` entries, exporting
+the tracked CER again and re-trusting the new root; changing the manifest `Publisher` would change
+package identity and is not part of a certificate renewal.
 
 ### Fast compile loop
 

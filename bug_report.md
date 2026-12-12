@@ -625,3 +625,18 @@ Hosted UNVERIFIED：2026-11-25 08:58:49UTC 对 H 过滤 Actions 返回 total_cou
 `ux1a/ux1c/ux2a/ux3/uxfix/c3/localdir/ux1d/ux2b` 全绿，`c1` 188、`ux1b` 192 断言 PASS。
 编译：`-Fast -NoVersionBump` 的 C#/XAML/PRI 阶段 0 错误；本机 MSIX 签名证书已过期（APPX0108），
 同一 MSBuild 生成关闭签名（`AppxPackageSigningEnabled=false`）后 0 错误退出。真机页签、目录与自动连播仍待维护者验证。
+
+## BR-78 — 发布签名证书过期导致出包失败（维护者 2026-12-13）
+
+现象：`build-release-x64.ps1` 编译全部通过，打包阶段报 `APPX0108: 指定的证书已过期`。
+所选 thumbprint `3F95D7B0B185635BA827AF4A3E82E31EC3675FCF` 对应的证书过期于 2026-11-30。
+
+处理（用户授权换证）：新建自签 `CN=IAdmin` 证书，SHA-1
+`C0B0BE4DC755D43F60D80D6A64681616771A59F4`，有效期到 2126-12-31；私钥装入
+`Cert:\CurrentUser\My`，根证书信任到 `CurrentUser\Root`。UWP csproj 与 Packages wapproj
+的 `PackageCertificateThumbprint` 同步更新；仓库 `BiliLite.UWP.cer` 改为从该证书导出；
+gitignore 的 `BiliLite.UWP_TemporaryKey.pfx` 同步为同一私钥备份。清单 `Publisher` 不变。
+
+验收：`build-release-x64.ps1 -OutputDir Z:/` 生成 `1.0.9.71`，MSIX 为 79 MB，
+`signtool verify /pa /v` 通过；包内仍是 8 KB 根启动器 + `entrypoint/BiliLiter.exe`（4.8 MB）。
+真机安装/启动与 UI 未验证。

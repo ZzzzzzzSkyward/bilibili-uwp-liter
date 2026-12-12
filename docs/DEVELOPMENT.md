@@ -48,12 +48,16 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build-release-x64.ps1 -Res
 BiliLite.Packages_<version>_x64_Test\BiliLite.Packages_<version>_x64.msix
 ```
 
-安装前需要：系统设置里打开「开发人员模式」，核对发布包的实际签名及该发布包随附的安装证书，再按需信任。
-不要把仓库内 `src/BiliLite.UWP/BiliLite.UWP.cer` 自动视为当前包的 signer。
-发布准备时检查 UWP csproj 与 Packages wapproj 实际选择的 `PackageCertificateThumbprint`，
-在目标 Windows 证书存储中核对对应证书的有效期、签名私钥可用性、publisher/manifest 匹配，
-再核对实际 MSIX 签名与分发安装证书一致。跟踪 CER 的日期不能证明当前所选 signer 已过期或可用；
-没有 Windows 存储/实际包证据时此项仍为 BLOCKED。证书/指纹/清单身份/密钥的调整由维护者在获授权的发布准备中处理。
+安装前需要：系统设置里打开「开发人员模式」，并信任发布证书。当前开发签名是自签 `CN=IAdmin`
+（SHA-1 `C0B0BE4DC755D43F60D80D6A64681616771A59F4`，有效期至 2126-12-31）；两个项目按
+`PackageCertificateThumbprint` 从 `Cert:\CurrentUser\My` 取私钥，仓库内 CER 与当前 signer 一致。
+新账号先导入根证书：
+
+```powershell
+Import-Certificate -FilePath .\src\BiliLite.UWP\BiliLite.UWP.cer -CertStoreLocation Cert:\CurrentUser\Root
+```
+
+分发前用 `signtool verify /pa /v` 核对 MSIX 的实际签名；清单 `Publisher` 仍须与证书主体一致。
 安装后包名 `BilibiliUWPLiter`。
 
 ```powershell
