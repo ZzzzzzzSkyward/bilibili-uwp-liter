@@ -579,9 +579,25 @@ namespace BiliLite.Models.Common
         /// <summary>
         /// 详情里的合集。行顺序和连播顺序一样(分区、分集),身份是 aid。
         /// 合集分集只带时长,没有别的视频的分P数,所以位置文字只写视频位置。
+        /// 合集里只有当前这一条视频时它和分P重复:没有第二集可挑,也没有下一条视频可连播,
+        /// 所以这一段不摆,目录只剩分P。
         /// </summary>
         public static PlayDirectoryModel FromUgcSeason(VideoUgcSeason season, string currentAid)
         {
+            if (!VideoUgcSeasonOrder.ContainsOtherVideo(season, currentAid))
+            {
+                return new PlayDirectoryModel()
+                {
+                    SourceTitle = season == null ? "" : season.Title,
+                    Caption = "",
+                    CountText = "0",
+                    CurrentKey = "",
+                    CurrentPositionText = "",
+                    ActiveKind = PlayDirectorySectionKind.UgcSeason,
+                    Sections = new List<PlayDirectorySection>(),
+                };
+            }
+
             var episodes = new List<EpisodeRow>();
             if (season != null && season.Sections != null)
             {

@@ -184,6 +184,8 @@ namespace C1Probe
             Check(detail.UgcSeason.Sections[0].Episodes.Count == 1, "a single episode section is kept");
             Check(detail.UgcSeason.Sections[0].Episodes[0].Aid == detail.aid,
                 "the single episode carries the current video aid used for selection");
+            Check(!detail.showUgcSeason,
+                "a collection that only holds the current video is not shown: it duplicates the parts");
         }
 
         private static void EmptySectionsHideTheCollection()
@@ -325,7 +327,9 @@ namespace C1Probe
             Check(detail.stat != null && detail.stat.like == 6 && detail.stat.favorite == 3,
                 "mapper: stat counters are carried over");
             Check(detail.rights != null && detail.rights.elec == 1, "mapper: rights are carried over");
-            Check(detail.UgcSeason != null && detail.showUgcSeason, "mapper: ugc_season keeps the collection shown");
+            Check(detail.UgcSeason != null, "mapper: ugc_season is kept on the mapped detail");
+            Check(!detail.showUgcSeason,
+                "mapper: a collection with only the playing video is kept in the model but not shown");
             Check(detail.tag == null && detail.relates == null,
                 "mapper: tags and relates stay with their own reads");
         }

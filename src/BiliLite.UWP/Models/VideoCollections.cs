@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Globalization;
 using Newtonsoft.Json;
 
@@ -124,6 +125,7 @@ namespace BiliLite.Models.Common
 
     /// <summary>
     /// 合集的播放顺序:详情里的 Sections 就是分区的顺序,分区里 Episodes 就是分集顺序。
+    /// 只有当前视频一集的合集不是顺序来源,它和分P重复。
     /// 纯函数,便于在 UWP 之外验证连播顺序。
     /// </summary>
     public static class VideoUgcSeasonOrder
@@ -146,6 +148,20 @@ namespace BiliLite.Models.Common
                 }
             }
             return aids;
+        }
+
+        /// <summary>
+        /// 合集里有没有当前视频以外的另一条视频。只有当前这一条视频的合集和分P重复:
+        /// 没有第二集可挑,也没有下一条视频可连播,所以不摆页签、不进目录、不当连播来源。
+        /// 当前 aid 未知时按"有另一条视频"处理,不替用户藏掉无法判定的合集。
+        /// </summary>
+        public static bool ContainsOtherVideo(VideoUgcSeason season, string currentAid)
+        {
+            foreach (var aid in AidOrder(season))
+            {
+                if (!string.Equals(aid, currentAid, StringComparison.Ordinal)) return true;
+            }
+            return false;
         }
 
         /// <summary>

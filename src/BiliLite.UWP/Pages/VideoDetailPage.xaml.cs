@@ -1585,15 +1585,18 @@ namespace BiliLite.Pages
 
         /// <summary>
         /// 连播来源的优先级不变:点过队列行或合集分集就按那个来源,打开时就带着队列的也按队列;
-        /// 这些都没有时,详情里的合集才作为兜底的顺序源
+        /// 这些都没有时,详情里还有另一条视频的合集才作为兜底的顺序源。
+        /// 只有当前视频一集的合集和分P重复:它既不当来源,从别的合集换过来时也把连播交回分P。
         /// </summary>
         private void ApplyDefaultSequenceSource()
         {
-            if (sequence.Position.Source != WatchSequenceSourceKind.None) return;
-            if (videoDetailVM?.VideoInfo?.UgcSeason != null && !string.IsNullOrEmpty(ugcSeasonAid))
+            var hasCollection = videoDetailVM?.VideoInfo?.showUgcSeason == true;
+            if (!hasCollection && sequence.Position.Source == WatchSequenceSourceKind.UgcSeason)
             {
-                SetSequenceSource(WatchSequenceSourceKind.UgcSeason);
+                SetSequenceSource(WatchSequenceSourceKind.None);
             }
+            if (sequence.Position.Source != WatchSequenceSourceKind.None) return;
+            if (hasCollection) SetSequenceSource(WatchSequenceSourceKind.UgcSeason);
         }
 
         /// <summary>

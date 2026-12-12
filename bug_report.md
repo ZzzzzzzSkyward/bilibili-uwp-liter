@@ -603,3 +603,25 @@ Hosted UNVERIFIED：2026-11-25 08:58:49UTC 对 H 过滤 Actions 返回 total_cou
 
 打包 1.0.9.67（历史产物；`Z:` 是易失卷，该目录已不在盘上）：`Z:\BiliLite.Packages_1.0.9.67_x64_Test\BiliLite.Packages_1.0.9.67_x64.msix`（`build-release-x64.ps1`
 递增两个 `Package.appxmanifest`；本机装的是 1.0.9.66，所以先把清单基线对齐到 1.0.9.66 再让脚本 +1，落点才是可覆盖安装的 .67）。
+
+## BR-77 — 21 个分P的视频被只有 1 集的合集挡住（维护者 2026-12-12）
+
+现象：`https://b23.tv/BV1PK4y167Dj`（aid 880804169）详情有 21 个分P，详情里的 `ugc_season`
+（season 2020655「魔法使之夜」）只有一个分集，就是这条视频自己。详情页把「合集」页签插在最前面，
+播放器目录的默认连播来源也是这个合集：用户只看到「合集 1/1」，21 个分P反而要靠边。
+
+取证：`api.bilibili.com/x/web-interface/view?bvid=BV1PK4y167Dj` 返回 `videos=21`、`pages=21`，
+`ugc_season.sections[0].episodes` 只有 1 项（aid 880804169）。
+
+处理：只有当前视频一条分集的合集与分P重复——没有第二集可挑，也没有下一条视频可连播。
+- `Models/VideoCollections.cs` 新增纯规则 `VideoUgcSeasonOrder.ContainsOtherVideo`：合集里有当前视频以外的 aid 才算真合集；
+- `VideoDetailModel.showUgcSeason` 用这条规则：只有一条视频的合集不再生成「合集」页签，`ugcSeasonAid` 也不再保留；
+- `PlayDirectoryBuilder.FromUgcSeason` 用同一条规则：这种合集不产生目录段，目录按钮和页头回到分P；
+- `VideoDetailPage.ApplyDefaultSequenceSource` 不再把这种合集当默认连播来源；从别的合集换过来时把连播来源退回分P。
+  真有多条视频的合集照旧同时摆分P和合集两段，连播仍然先走完分P。
+
+验收（离线；真机未验证）：`c1` 在直接模型与 web envelope→映射两条读取路径上断言单集合集不显示；
+`ux1b` 用 21 个分P + 单集合集回放：目录只剩分P、位置写 `1/21`、页头写「分P」、连播走完 20 次分P才结束；
+`ux1a/ux1c/ux2a/ux3/uxfix/c3/localdir/ux1d/ux2b` 全绿，`c1` 188、`ux1b` 192 断言 PASS。
+编译：`-Fast -NoVersionBump` 的 C#/XAML/PRI 阶段 0 错误；本机 MSIX 签名证书已过期（APPX0108），
+同一 MSBuild 生成关闭签名（`AppxPackageSigningEnabled=false`）后 0 错误退出。真机页签、目录与自动连播仍待维护者验证。

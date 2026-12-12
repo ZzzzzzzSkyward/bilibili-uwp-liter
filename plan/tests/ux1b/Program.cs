@@ -22,6 +22,7 @@ namespace Ux1bProbe
             PartsDirectory();
             PartsPresence();
             CollectionDirectory();
+            SingleVideoCollectionLeavesTheOrderOnParts();
             CollectionWithoutCurrentRow();
             FixedPlaylistDirectory();
             RemotePlaylistCounts();
@@ -124,6 +125,95 @@ namespace Ux1bProbe
             Check(rows[0].Duration == "10:00", "the episode duration comes from the page duration");
             Check(rows[2].CurrentBadge == "正在播放" && rows[4].CurrentBadge == "",
                 "the collection marks exactly the playing episode as 正在播放");
+        }
+
+        /// <summary>
+        /// BV1PK4y167Dj 有 21 个分P,详情里的合集却只有当前这一条视频:合集和分P重复。
+        /// 这一段不摆出来,目录和连播顺序回到分P;合集真有另一条视频时照旧摆两段。
+        /// </summary>
+        private static void SingleVideoCollectionLeavesTheOrderOnParts()
+        {
+            var onlySelf = new VideoUgcSeason()
+            {
+                Title = "魔法使之夜",
+                Sections = new List<VideoUgcSeasonSection>()
+                {
+                    new VideoUgcSeasonSection()
+                    {
+                        Title = "正片",
+                        Episodes = new List<VideoUgcSeasonSectionEpisode>()
+                        {
+                            Episode("880804169", "魔法使之夜 重制版", 0),
+                        },
+                    },
+                },
+            };
+
+            Check(!VideoUgcSeasonOrder.ContainsOtherVideo(onlySelf, "880804169"),
+                "a collection that only holds the playing video adds no second video");
+            Check(VideoUgcSeasonOrder.ContainsOtherVideo(onlySelf, "9999"),
+                "a collection episode that is not the playing video still counts as another video");
+            Check(VideoUgcSeasonOrder.ContainsOtherVideo(onlySelf, null),
+                "an unknown playing aid never hides a collection the page cannot rule out");
+
+            var collection = PlayDirectoryBuilder.FromUgcSeason(onlySelf, "880804169");
+            Check(!collection.HasSections && collection.Caption == "" && collection.CountText == "0",
+                "the one-video collection contributes no section and no fake 1/1 caption");
+            Check(collection.CurrentKey == "" && collection.CurrentPositionText == "",
+                "the hidden collection marks no current row");
+
+            var episodeTwo = new VideoUgcSeason()
+            {
+                Title = "另一个合集",
+                Sections = new List<VideoUgcSeasonSection>()
+                {
+                    new VideoUgcSeasonSection()
+                    {
+                        Title = "正片",
+                        Episodes = new List<VideoUgcSeasonSectionEpisode>()
+                        {
+                            Episode("880804169", "当前视频", 0),
+                            Episode("880804170", "另一条视频", 0),
+                        },
+                    },
+                },
+            };
+            Check(VideoUgcSeasonOrder.ContainsOtherVideo(episodeTwo, "880804169"),
+                "a second video keeps the collection as a real order source");
+            Check(PlayDirectoryBuilder.FromUgcSeason(episodeTwo, "880804169").HasSections,
+                "a collection with another video still becomes a directory section");
+
+            var parts = new List<PlayDirectoryPart>();
+            for (var i = 1; i <= 21; i++)
+            {
+                parts.Add(Part("cid-" + i, "P" + i + " 正片", 90));
+            }
+            var partsModel = PlayDirectoryBuilder.FromParts(parts, 0, "魔法使之夜 重制版", false);
+            var model = PlayDirectoryBuilder.Combine(partsModel, collection, null, WatchSequenceSourceKind.UgcSeason);
+
+            Check(model.Sections.Count == 1 && model.Sections[0].Kind == PlayDirectorySectionKind.Parts,
+                "the directory falls back to the parts when the collection holds only the playing video");
+            Check(model.ActiveKind == PlayDirectorySectionKind.Parts,
+                "the active section is the parts, not the hidden collection");
+            Check(model.Caption == "1/21" && model.HeaderText == "分P",
+                "the caption and header count the 21 parts instead of 合集 1/1");
+            Check(Rows(model, PlayDirectorySectionKind.Parts).Count == 21,
+                "all 21 parts stay reachable in the directory");
+
+            // 连播顺序:分P 1 → 2 → … → 21 → 结束。合集这一段没有行,不能把它当成下一步
+            var partIndex = 0;
+            var playedParts = 0;
+            var step = WatchSequenceOrder.Next(
+                new WatchSequencePosition(WatchSequenceSourceKind.None, partIndex, 21, -1, 0, false, false), false);
+            while (step.Move == WatchSequenceMove.PlayPart)
+            {
+                partIndex = step.PartIndex;
+                playedParts++;
+                step = WatchSequenceOrder.Next(
+                    new WatchSequencePosition(WatchSequenceSourceKind.None, partIndex, 21, -1, 0, false, false), false);
+            }
+            Check(playedParts == 20 && step.Move == WatchSequenceMove.End,
+                "the sequence walks all 21 parts and only then ends");
         }
 
         private static void CollectionWithoutCurrentRow()
@@ -563,6 +653,12 @@ namespace Ux1bProbe
 
             Check(Body(page, "private void RefreshSequenceState").Contains("player?.UpdateDirectoryInfo("),
                 "source: the directory entry follows the shared sequence state");
+
+            var defaults = Body(page, "private void ApplyDefaultSequenceSource");
+            Check(defaults.Contains("showUgcSeason") && defaults.Contains("WatchSequenceSourceKind.None"),
+                "source: a one-video collection is not the default source and hands the order back to the parts");
+            Check(!defaults.Contains("UgcSeason != null"),
+                "source: the default source no longer keys off the mere presence of ugc_season");
             Check(page.Contains("private bool SelectDetailDirectory()")
                 && page.Contains("pivot.SelectedItem = playlistPivotItem;"),
                 "source: the wide-window path selects the existing detail list for the active source");

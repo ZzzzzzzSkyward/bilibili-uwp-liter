@@ -827,11 +827,16 @@ namespace BiliLite.Modules
         [JsonProperty("ugc_season")]
         public VideoUgcSeason UgcSeason { get; set; }
 
+        /// <summary>
+        /// 合集页签只在合集还有另一条视频时出现:只有当前视频一集的合集和分P重复,
+        /// 摆出来只会让用户看到"合集只有 1",真正的分集列表反而被藏到后面。
+        /// </summary>
         public bool showUgcSeason
         {
             get
             {
-                return UgcSeason != null && UgcSeason.Sections != null && UgcSeason.Sections.Count > 0;
+                return UgcSeason != null && UgcSeason.Sections != null && UgcSeason.Sections.Count > 0
+                    && VideoUgcSeasonOrder.ContainsOtherVideo(UgcSeason, aid);
             }
         }
     } 
