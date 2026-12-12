@@ -781,7 +781,7 @@
           <Grid.RenderTransform>
             <CompositeTransform x:Name="DirectoryHostTranslate" TranslateX="380"/>
           </Grid.RenderTransform>
-          <local:PlayDirectoryControl x:Name="DirectoryDrawer" RowActivated="DirectoryDrawer_RowActivated" ContinuationSourceRequested="DirectoryDrawer_ContinuationSourceRequested" LoadMoreRequested="DirectoryDrawer_LoadMoreRequested" LoadAllRequested="DirectoryDrawer_LoadAllRequested" CancelLoadAllRequested="DirectoryDrawer_CancelLoadAllRequested" ScopeChanged="DirectoryDrawer_ScopeChanged" CloseRequested="DirectoryDrawer_CloseRequested"/>
+          <local:PlayDirectoryControl x:Name="DirectoryDrawer" RowActivated="DirectoryDrawer_RowActivated" ContinuationSourceRequested="DirectoryDrawer_ContinuationSourceRequested" LoadMoreRequested="DirectoryDrawer_LoadMoreRequested" LoadAllRequested="DirectoryDrawer_LoadAllRequested" CancelLoadAllRequested="DirectoryDrawer_CancelLoadAllRequested" ScopeChanged="DirectoryDrawer_ScopeChanged"/>
         </Grid>
       </Grid>
     </SplitView>

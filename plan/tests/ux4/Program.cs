@@ -26,7 +26,7 @@ namespace Ux4Probe
             SourceTitleOnlyForSeasonPages();
             SourceTitleFollowsTheRealHeaders();
             HeaderIsTheOnlyTitle();
-            LocateButtonSaysWhatItDoes();
+            LocateButtonIsGone();
             CurrentRowIsSeparatedFromTheOrdinal();
             LongTextIsReachable();
             ControlKeepsTheSameWiring();
@@ -121,34 +121,36 @@ namespace Ux4Probe
                 "source: the title's tooltip is the whole header text");
             Check(code.IndexOf("HeaderText.Text = header", StringComparison.Ordinal) >= 0,
                 "source: the title shows the model header");
+            Check(xaml.IndexOf("x:Name=\"CloseButton\"", StringComparison.Ordinal) < 0
+                && code.IndexOf("CloseRequested", StringComparison.Ordinal) < 0,
+                "the close button and its event are gone");
+            Check(xaml.IndexOf("x:Name=\"PositionCountText\"", StringComparison.Ordinal) < 0,
+                "the count is not repeated beside the position text");
+            Check(code.IndexOf("TabHost.Visibility = TabHost.Children.Count > 1", StringComparison.Ordinal) >= 0,
+                "a single section hides its duplicate tab title");
+            Check(xaml.IndexOf("x:Key=\"DirectoryBackgroundBrush\"", StringComparison.Ordinal) >= 0
+                && xaml.IndexOf("TintOpacity=\"0.25\"", StringComparison.Ordinal) >= 0
+                && xaml.IndexOf("Background=\"{StaticResource DirectoryBackgroundBrush}\"", StringComparison.Ordinal) >= 0,
+                "the drawer uses a translucent acrylic background");
+            Check(xaml.IndexOf("Visibility=\"{Binding HasCover, Converter={StaticResource pendingVisible}}\"", StringComparison.Ordinal) >= 0,
+                "a row without a cover hides the thumbnail placeholder with a true-to-visible converter");
         }
 
         /// <summary>
-        /// 验收场景:按钮上是"对准"的图标加目标那一行,读屏和悬浮提示说清动作
+        /// 验收场景:定位不再占一个按钮;打开抽屉时仍然滚到正在播放的一行
         /// </summary>
-        private static void LocateButtonSaysWhatItDoes()
+        private static void LocateButtonIsGone()
         {
             var xaml = Source(ControlXaml);
-            var icons = Source(IconEnum);
-            Check(xaml.IndexOf("xmlns:fa=\"using:FontAwesome5\"", StringComparison.Ordinal) >= 0,
-                "the control declares the FontAwesome namespace");
-            Check(icons.IndexOf("Solid_Crosshairs,", StringComparison.Ordinal) >= 0,
-                "the icon exists in the FontAwesome5 build the repo references");
-
-            var block = Block(xaml, "x:Name=\"LocateButton\"", 900);
-            Check(block.IndexOf("Icon=\"Solid_Crosshairs\"", StringComparison.Ordinal) >= 0,
-                "the locate button draws the crosshairs icon");
-            Check(block.IndexOf("Text=\"正在播放\"", StringComparison.Ordinal) >= 0,
-                "the locate button names the target row, not the action");
-            Check(block.IndexOf("Text=\"定位", StringComparison.Ordinal) < 0,
-                "the label does not say 定位 again");
-            Check(block.IndexOf("ToolTipService.ToolTip=\"滚动到正在播放的一行\"", StringComparison.Ordinal) >= 0,
-                "the tooltip says what the button does");
-            Check(block.IndexOf("AutomationProperties.Name=\"定位正在播放\"", StringComparison.Ordinal) >= 0,
-                "screen readers still hear the action");
-            Check(block.IndexOf("（", StringComparison.Ordinal) < 0
-                && block.IndexOf("：", StringComparison.Ordinal) < 0,
-                "the button copy carries no inline explanation");
+            var code = Source(ControlCode);
+            Check(xaml.IndexOf("x:Name=\"LocateButton\"", StringComparison.Ordinal) < 0,
+                "the locate button is removed from the markup");
+            Check(xaml.IndexOf("Click=\"LocateButton_Click\"", StringComparison.Ordinal) < 0
+                && code.IndexOf("LocateButton_Click", StringComparison.Ordinal) < 0,
+                "no locate click handler is left behind");
+            Check(code.IndexOf("public void LocateCurrent()", StringComparison.Ordinal) >= 0
+                && code.IndexOf("ScrollIntoView(live, ScrollIntoViewAlignment.Leading)", StringComparison.Ordinal) >= 0,
+                "source: opening the drawer still scrolls the current row into view");
         }
 
         /// <summary>
@@ -218,8 +220,8 @@ namespace Ux4Probe
 
             Check(xaml.IndexOf("x:Name=\"HeaderText\"", StringComparison.Ordinal) >= 0
                 && xaml.IndexOf("x:Name=\"SourceTitleText\"", StringComparison.Ordinal) >= 0
-                && xaml.IndexOf("x:Name=\"LocateButton\"", StringComparison.Ordinal) >= 0,
-                "every name the code-behind uses still exists in the markup");
+                && xaml.IndexOf("x:Name=\"LocateButton\"", StringComparison.Ordinal) < 0,
+                "the names the code-behind uses still exist and the locate button does not");
         }
 
         private static List<PlayDirectoryPart> Parts()

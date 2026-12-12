@@ -3712,11 +3712,6 @@ namespace BiliLite.Controls
             DirectoryCancelLoadAllRequested?.Invoke(this, e);
         }
 
-        private void DirectoryDrawer_CloseRequested(object sender, EventArgs e)
-        {
-            HideDirectory();
-        }
-
         private void KeepScreenOn(bool value = true)
         {
             try

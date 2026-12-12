@@ -64,8 +64,6 @@ namespace BiliLite.Controls
         /// </summary>
         public event EventHandler CancelLoadAllRequested;
 
-        public event EventHandler CloseRequested;
-
         public PlayDirectorySectionKind ActiveKind
         {
             get { return m_activeKind; }
@@ -189,16 +187,18 @@ namespace BiliLite.Controls
         /// </summary>
         private void SetPosition(PlayDirectoryModel model)
         {
-            var position = model == null ? "" : model.CurrentPositionText ?? "";
-            PositionText.Text = position;
-            PositionCountText.Text = model == null ? "" : model.CountText ?? "";
-            PositionCountText.Margin = new Thickness(string.IsNullOrEmpty(position) ? 0 : 8, 0, 0, 0);
+            //位置文字本身已经带着总量(P1/21),不再在旁边复述一个 21
+            PositionText.Text = model == null ? "" : model.CurrentPositionText ?? "";
         }
 
         private void BuildTabs(PlayDirectoryModel model)
         {
             TabHost.Children.Clear();
-            if (model == null || model.Sections == null) return;
+            if (model == null || model.Sections == null)
+            {
+                TabHost.Visibility = Visibility.Collapsed;
+                return;
+            }
             var filtering = model.IsFiltered;
             foreach (var section in model.Sections)
             {
@@ -223,6 +223,8 @@ namespace BiliLite.Controls
                 tab.Click += Tab_Click;
                 TabHost.Children.Add(tab);
             }
+            //只有一段时不摆页签:页头已经是这一段的标题,页签只会把它再说一遍
+            TabHost.Visibility = TabHost.Children.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
         }
 
         /// <summary>
@@ -417,11 +419,6 @@ namespace BiliLite.Controls
             Activate(row);
         }
 
-        private void LocateButton_Click(object sender, RoutedEventArgs e)
-        {
-            LocateCurrent();
-        }
-
         private void LoadMoreButton_Click(object sender, RoutedEventArgs e)
         {
             // 一个按钮两种身份:跑着时它是"取消",其余时候是取一页
@@ -432,12 +429,6 @@ namespace BiliLite.Controls
         private void LoadAllButton_Click(object sender, RoutedEventArgs e)
         {
             var handler = LoadAllRequested;
-            if (handler != null) handler(this, EventArgs.Empty);
-        }
-
-        private void CloseButton_Click(object sender, RoutedEventArgs e)
-        {
-            var handler = CloseRequested;
             if (handler != null) handler(this, EventArgs.Empty);
         }
 

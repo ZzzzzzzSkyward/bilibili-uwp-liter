@@ -29,7 +29,7 @@ namespace Ux5Probe
             PlayerSourceWiring();
             ScrimMarkupWiring();
             ScrimSwallowsTheGesture();
-            EscapeAndCloseRequestedShareTheClosePath();
+            EscapeAndScrimShareTheClosePath();
             ButtonFeedbackWiring();
             PageHighlightWiring();
 
@@ -325,16 +325,16 @@ namespace Ux5Probe
                 "source: a release on the scrim never reaches the play/pause handling");
         }
 
-        private static void EscapeAndCloseRequestedShareTheClosePath()
+        private static void EscapeAndScrimShareTheClosePath()
         {
             var player = ReadSource("src/BiliLite.UWP/Controls/PlayerControl.xaml.cs");
             var keyDown = Body(player, "private async void PlayerControl_KeyDown");
             Check(keyDown.Contains("if (_directoryMotion.IsShown)"),
                 "source: the escape handling is gated on the model, not on a parallel flag");
             Check(keyDown.Contains("else HideDirectory();"),
-                "source: escape closes the drawer with the same HideDirectory the drawer button uses");
-            Check(Body(player, "private void DirectoryDrawer_CloseRequested").Contains("HideDirectory();"),
-                "source: the drawer's own close button uses the same HideDirectory");
+                "source: escape closes the drawer through HideDirectory");
+            Check(player.IndexOf("DirectoryDrawer_CloseRequested", StringComparison.Ordinal) < 0,
+                "source: the removed close button left no handler behind");
             Check(Body(player, "private void DirectoryScrim_Tapped").Contains("HideDirectory();"),
                 "source: the scrim uses the same HideDirectory");
         }

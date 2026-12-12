@@ -61,7 +61,15 @@ namespace BiliLite.Models.Common
         public string Cover
         {
             get { return m_cover; }
-            set { Set(ref m_cover, value, "Cover"); }
+            set { if (Set(ref m_cover, value, "Cover")) Raise("HasCover"); }
+        }
+
+        /// <summary>
+        /// 有封面才摆缩略图;没有封面的分P不留一块空白占位
+        /// </summary>
+        public bool HasCover
+        {
+            get { return !string.IsNullOrEmpty(m_cover); }
         }
 
         /// <summary>

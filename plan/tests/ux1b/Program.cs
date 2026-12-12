@@ -683,8 +683,11 @@ namespace Ux1bProbe
             Check(control.Contains("AutomationProperties.SetName(tab, isContinuation ? title + \" 连播中\" : title)")
                 && xaml.Contains("x:Key=\"DirectoryDotStyle\""),
                 "source: the continuation tab keeps its state in its accessible name, drawn by the dot");
-            Check(xaml.Contains("x:Name=\"PositionCountText\"") && control.Contains("PositionText.Text = position;"),
-                "source: the position and the count are two separate blocks");
+            Check(!xaml.Contains("x:Name=\"PositionCountText\"")
+                && control.Contains("PositionText.Text = model == null ? \"\" : model.CurrentPositionText ?? \"\";"),
+                "source: position already carries the total; no duplicate count block");
+            Check(control.Contains("TabHost.Visibility = TabHost.Children.Count > 1"),
+                "source: a single section hides the tab that would repeat its header");
             Check(control.Contains("ContinuationSourceRequested") && xaml.Contains("按合集连播")
                 && xaml.Contains("按播放列表连播"),
                 "source: the drawer offers the explicit continuation-source actions");
@@ -701,8 +704,8 @@ namespace Ux1bProbe
                 && control.Contains("model.IsFreshOpen")
                 && control.Contains("SelectScope(PlayDirectoryBuilder.ResolveBrowsedSection"),
                 "source: a redraw keeps the browsed section and only a fresh open defaults to the active source");
-            Check(xaml.Contains("AutomationProperties.Name=\"定位正在播放\""),
-                "source: the locate action has an accessible name");
+            Check(!xaml.Contains("LocateButton") && !xaml.Contains("定位正在播放"),
+                "source: the locate button and its label are gone");
             Check(control.Contains("VirtualKey.Enter") && control.Contains("VirtualKey.Space"),
                 "source: enter and space activate a row while arrows stay with the list");
             Check(!control.Contains("InitializeVideo") && !control.Contains("ChangePlayIndex")

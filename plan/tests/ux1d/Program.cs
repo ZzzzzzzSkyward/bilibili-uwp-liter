@@ -379,11 +379,11 @@ namespace Ux1dProbe
                 && !bar.Contains("IsPending")
                 && bar.IndexOf("Grid.Column", StringComparison.Ordinal) < 0,
                 "source: the playing bar is still driven by the current row only and sits in the default first column before the ordinal");
-            Check(xaml.Contains("AutomationProperties.Name=\"关闭播放目录\"")
-                && xaml.Contains("AutomationProperties.Name=\"定位正在播放\"")
+            Check(!xaml.Contains("AutomationProperties.Name=\"关闭播放目录\"")
+                && !xaml.Contains("AutomationProperties.Name=\"定位正在播放\"")
                 && xaml.Contains("AutomationProperties.Name=\"按合集连播\"")
                 && xaml.Contains("AutomationProperties.Name=\"按播放列表连播\""),
-                "source: the drawer's actions carry accessible names");
+                "source: the remaining drawer actions carry accessible names");
 
             var tabs = Body(control, "private void BuildTabs(PlayDirectoryModel model)");
             Check(tabs.Contains("AutomationProperties.SetName(tab, isContinuation ? title + \" 连播中\" : title);"),
