@@ -43,6 +43,7 @@ internal static class LM02
             await LocalMediaLibraryService.ImportFolderAsync(validFolder);
             Assert((await LocalMediaLibraryService.GetSavedCollectionsAsync()).Count == 1, "reimport replaces duplicate registry entry");
             Assert(StorageApplicationPermissions.FutureAccessList.Count == 1, "reimport removes superseded access token");
+            await AutoScanCases(scratch);
             await StorageIntegrityCases(scratch);
             await RegistryIdentityCases(scratch);
             Console.WriteLine("LM-02 checks passed: import/reopen, invalid paths, missing assets, retained broken entry, reimport deduplication.");
@@ -235,6 +236,59 @@ internal static class LM02
         StorageCheck(!StorageApplicationPermissions.FutureAccessList.Contains(original.Token) && StorageApplicationPermissions.FutureAccessList.Count == 1, "replacement after " + gate + " retires only old grant");
         await TypedFailure(LocalMediaLibraryService.ReopenCollectionAsync(original.Token), "access-restore");
         await CanReopen(replacement.Result.Token, "replacement after " + gate + " reopens");
+    }
+
+    private static async Task AutoScanCases(string scratch)
+    {
+        ResetStorage(scratch, "auto-scan");
+        var root = Path.Combine(scratch, "auto-scan-folder");
+        Directory.CreateDirectory(Path.Combine(root, "第二层"));
+        File.WriteAllText(Path.Combine(root, "b.mp4"), "media");
+        File.WriteAllText(Path.Combine(root, "a.mkv"), "media");
+        File.WriteAllText(Path.Combine(root, "第二层", "c.webm"), "media");
+        File.WriteAllText(Path.Combine(root, "note.txt"), "not a video");
+        var folder = new StorageFolderForTests(root).Folder;
+
+        var imported = await LocalMediaLibraryService.ImportFolderAsync(folder).WaitAsync(GateTimeout);
+        StorageCheck(imported.Id == "auto-auto-scan-folder" && imported.Title == "auto-scan-folder" && imported.ItemCount == 3,
+            "folder without bili-media.json is scanned into a generated manifest");
+        StorageCheck(string.Join("|", imported.Manifest.Items.Select(item => item.Id)) == "a.mkv|b.mp4|第二层/c.webm",
+            "scan sorts by relative path and keeps nested folders");
+        StorageCheck(imported.Manifest.Items.All(item => item.VideoTracks.Count == 1
+                && item.VideoTracks[0].Id == "video" && item.VideoTracks[0].IsDefault)
+            && imported.Manifest.Items[2].VideoTracks[0].Path == "第二层/c.webm",
+            "each scanned video becomes one default track with a '/' relative path");
+        StorageCheck(imported.Manifest.Items[0].Title == "a" && imported.Manifest.Items[2].Title == "c",
+            "item title is the file name without its extension");
+        StorageCheck((await LocalMediaLibraryService.GetSavedCollectionsAsync().WaitAsync(GateTimeout)).Count == 1,
+            "generated manifest is registered without writing bili-media.json");
+        StorageCheck(!File.Exists(Path.Combine(root, "bili-media.json")),
+            "auto scan leaves the selected folder untouched");
+
+        var reopened = await LocalMediaLibraryService.ReopenCollectionAsync(imported.Token).WaitAsync(GateTimeout);
+        StorageCheck(reopened.ItemCount == 3 && reopened.Manifest.Items[2].VideoTracks[0].Path == "第二层/c.webm",
+            "saved auto-scanned collection is rescanned when reopened");
+        var retry = await LocalMediaLibraryService.ImportFolderAsync(folder).WaitAsync(GateTimeout);
+        StorageCheck((await LocalMediaLibraryService.GetSavedCollectionsAsync().WaitAsync(GateTimeout)).Count == 1
+                && StorageApplicationPermissions.FutureAccessList.Count == 1,
+            "reimporting the same auto-scanned folder keeps one registry entry and grant");
+
+        var empty = Path.Combine(scratch, "auto-empty");
+        Directory.CreateDirectory(empty);
+        File.WriteAllText(Path.Combine(empty, "note.txt"), "not a video");
+        try
+        {
+            await LocalMediaLibraryService.ImportFolderAsync(new StorageFolderForTests(empty).Folder).WaitAsync(GateTimeout);
+            StorageCheck(false, "folder without videos fails instead of importing an empty collection");
+        }
+        catch (LocalMediaLibraryException exception)
+        {
+            StorageCheck(exception.Stage == "manifest-read" && exception.Message.Contains("No supported video files"),
+                "folder without videos reports the scan failure through the typed manifest-read stage");
+        }
+        StorageCheck(StorageApplicationPermissions.FutureAccessList.Count == 1,
+            "failed auto scan keeps only the existing collection grant");
+        Console.WriteLine("LM-02 auto-scan cases complete.");
     }
 
     private static async Task RegistryIdentityCases(string scratch)

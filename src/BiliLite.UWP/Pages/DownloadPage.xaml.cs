@@ -439,100 +439,6 @@ namespace BiliLite.Pages
             await AppHelper.LaunchConverter(data.Title + "-" + item.Title, item.Paths, file.Path, subtitles, item.IsDash);
         }
 
-        private async void SelectFileButton_Click(object sender, RoutedEventArgs e)
-        {
-            // Create a new FileOpenPicker
-            var picker = new Windows.Storage.Pickers.FileOpenPicker();
-            picker.FileTypeFilter.Add("*");
-
-            // Show the FileOpenPicker dialog
-            var file = await picker.PickSingleFileAsync();
-
-            // If a file was selected, update the UI
-            if (file != null)
-            {
-                // Update the UI with the selected file name
-                AddVideo(file.Name);
-            }
-        }
-
-        private async void GenerateButton_Click(object sender, RoutedEventArgs e)
-        {
-            Utils.ShowMessageToast("该功能尚未开发");
-            return;
-            var title = TitleTextBox.Text;
-            var link = LinkTextBox.Text;
-            var image = ImageTextBox.Text;
-            var video = videos;
-            var subtitle = SubtitleTextBox.Text;
-            var result = new DownloadedItem();
-            result.IsSeason = false;
-            result.Title = title;
-            result.ID = "-1";
-            result.CoverPath = image;
-            result.UpdateTime = DateTime.Now;
-            result.Path = "path";
-            foreach (var v in video)
-            {
-                var subitem = new DownloadedSubItem();
-                subitem.AVID = "-2";
-                subitem.CID = "-3";
-                subitem.Title = v;
-                subitem.IsDash = false;
-                subitem.QualityID = 1024;
-                subitem.QualityName = "普通";
-                subitem.SubtitlePath = new List<DownloadSubtitleInfo>
-                {
-                    new DownloadSubtitleInfo() { Name = subtitle, Url = subtitle }
-                };
-                result.Episodes.Add(subitem);
-            }
-        }
-
-        public List<string> videos = new List<string>();
-
-        private async void AddVideo(string videoPath)
-        {
-            // Add the video to the list
-            videos.Add(videoPath);
-
-            // Refresh the ListView
-            VideosListView.ItemsSource = null;
-            VideosListView.ItemsSource = videos;
-        }
-
-        private void DeleteButton_Click(object sender, RoutedEventArgs e)
-        {
-            // Get the index of the selected item
-            var button = sender as Button;
-            var item = button.DataContext;
-            var index = VideosListView.Items.IndexOf(item);
-
-            // Remove the video from the list
-            videos.RemoveAt(index);
-
-            // Refresh the ListView
-            VideosListView.ItemsSource = null;
-            VideosListView.ItemsSource = videos;
-        }
-
-        private void DeleteSubtitleButton_Click(object sender, RoutedEventArgs e)
-        {
-            // Get the index of the selected item
-            var button = sender as Button;
-            var item = button.DataContext;
-            var index = VideosListView.Items.IndexOf(item);
-
-            // Remove the video from the list
-            videos.RemoveAt(index);
-
-            // Refresh the ListView
-            VideosListView.ItemsSource = null;
-            VideosListView.ItemsSource = videos;
-        }
-
-
-    private async void SelectSubtitleButton_Click(object sender, RoutedEventArgs e) { }
         private async void btnOpen_Click(object sender, RoutedEventArgs e)
         {
             // Create a new FileOpenPicker
@@ -586,11 +492,6 @@ namespace BiliLite.Pages
                 parameters = localPlayInfo,
                 title = file.Name
             });
-        }
-
-        private void ImageFileButton_Click(object sender, RoutedEventArgs e)
-        {
-
         }
     }
 

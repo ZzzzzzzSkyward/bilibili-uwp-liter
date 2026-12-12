@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace Windows.Storage
@@ -52,7 +54,23 @@ namespace Windows.Storage
     public sealed class StorageFolder : IStorageItem
     {
         public string Path { get; private set; }
+        public string Name => System.IO.Path.GetFileName(Path.TrimEnd(System.IO.Path.DirectorySeparatorChar, System.IO.Path.AltDirectorySeparatorChar));
+        public string DisplayName => Name;
         internal StorageFolder(string path) { Path = path; }
+
+        public Task<IReadOnlyList<StorageFile>> GetFilesAsync()
+        {
+            IReadOnlyList<StorageFile> files = Directory.GetFiles(Path)
+                .Select(path => new StorageFile(path)).ToList();
+            return Task.FromResult(files);
+        }
+
+        public Task<IReadOnlyList<StorageFolder>> GetFoldersAsync()
+        {
+            IReadOnlyList<StorageFolder> folders = Directory.GetDirectories(Path)
+                .Select(path => new StorageFolder(path)).ToList();
+            return Task.FromResult(folders);
+        }
 
         public Task<StorageFile> GetFileAsync(string name)
         {

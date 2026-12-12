@@ -49,9 +49,7 @@ namespace BiliLite.Services.LocalMedia
             var registryOwned = false;
             try
             {
-                var manifestFile = await folder.GetFileAsync(LocalMediaManifestLoader.ManifestFileName);
-                var json = await FileIO.ReadTextAsync(manifestFile);
-                manifest = LocalMediaManifestLoader.Load(json, folder.Path, path => true);
+                manifest = await LoadManifestAsync(folder);
                 collectionId = manifest.Id;
 
                 stage = "asset-resolution";
@@ -148,9 +146,7 @@ namespace BiliLite.Services.LocalMedia
             string stage = "manifest-read";
             try
             {
-                var manifestFile = await folder.GetFileAsync(LocalMediaManifestLoader.ManifestFileName);
-                var json = await FileIO.ReadTextAsync(manifestFile);
-                var manifest = LocalMediaManifestLoader.Load(json, folder.Path, path => true);
+                var manifest = await LoadManifestAsync(folder);
 
                 stage = "asset-resolution";
                 var references = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -172,6 +168,28 @@ namespace BiliLite.Services.LocalMedia
             {
                 throw CreateException(stage, entry.CollectionId, exception);
             }
+        }
+
+        /// <summary>
+        /// 先找 bili-media.json；没有清单时只读扫描文件夹里的视频，
+        /// 用文件名生成一份最小清单，不写用户文件夹。
+        /// </summary>
+        private static async Task<LocalMediaManifest> LoadManifestAsync(StorageFolder folder)
+        {
+            var manifestFile = await folder.TryGetItemAsync(LocalMediaManifestLoader.ManifestFileName) as StorageFile;
+            if (manifestFile == null)
+            {
+                var paths = await LocalMediaFolderScanner.FindVideoPathsAsync(folder);
+                if (paths.Count == 0)
+                    throw new LocalMediaManifestException("No supported video files were found in the selected folder.");
+                var name = folder.Name;
+                var title = string.IsNullOrWhiteSpace(folder.DisplayName) ? name : folder.DisplayName;
+                var collectionId = "auto-" + (string.IsNullOrWhiteSpace(name) ? "folder" : name);
+                return LocalMediaManifestBuilder.FromVideoPaths(collectionId, title, paths);
+            }
+
+            var json = await FileIO.ReadTextAsync(manifestFile);
+            return LocalMediaManifestLoader.Load(json, folder.Path, path => true);
         }
 
         private static async Task<StorageFile> ResolveFileAsync(StorageFolder root, string relativePath)

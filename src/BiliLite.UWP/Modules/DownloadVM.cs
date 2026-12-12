@@ -66,6 +66,7 @@ namespace BiliLite.Modules
 
             RefreshDownloadedCommand = new RelayCommand(RefreshDownloaded);
             RetryCleanupCommand = new RelayCommand(RetryCleanup);
+            CleanupFailures.CollectionChanged += (sender, args) => DoPropertyChanged("HasCleanupFailures");
             PauseItemCommand = new RelayCommand<DownloadingSubItem>(PauseItem);
             ResumeItemCommand = new RelayCommand<DownloadingSubItem>(ResumeItem);
             DeleteItemCommand = new RelayCommand<DownloadingItem>(DeleteItem);
@@ -114,6 +115,7 @@ namespace BiliLite.Modules
         public string DownloadedStatus { get { return downloadedStatus; } private set { downloadedStatus = value; DoPropertyChanged("DownloadedStatus"); } }
         public bool DiskAvailable { get; private set; }
         public ObservableCollection<DownloadCleanupTarget> CleanupFailures { get; } = new ObservableCollection<DownloadCleanupTarget>();
+        public bool HasCleanupFailures { get { return CleanupFailures.Count > 0; } }
         public ICommand RetryCleanupCommand { get; private set; }
 
         public void RefreshDownloaded()
@@ -309,7 +311,7 @@ namespace BiliLite.Modules
                 foreach (var failure in CleanupFailures.ToList())
                     if (DownloadPathCoordinator.CompletedRevision(failure.Path) > failure.Revision) CleanupFailures.Remove(failure);
                 Downloadeds = staged;
-                DownloadedStatus = withheld ? "部分下载尚未完成或待清理，请完成下载或清理后刷新" : partial ? "部分下载内容或磁盘信息读取失败，请刷新重试" : (staged.Count == 0 ? "暂无离线视频" : "");
+                DownloadedStatus = withheld ? "部分下载尚未完成或待清理，请完成下载或清理后刷新" : partial ? "部分下载内容或磁盘信息读取失败，请刷新重试" : "";
             }
             catch (Exception ex)
             {

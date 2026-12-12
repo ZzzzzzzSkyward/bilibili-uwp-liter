@@ -19,6 +19,11 @@ namespace BiliLite.Services.LocalMedia
         private static readonly HashSet<string> AudioExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             { ".aac", ".m4a", ".mp3", ".flac", ".wav", ".ogg" };
 
+        public static bool IsVideoFile(string path)
+        {
+            return !string.IsNullOrWhiteSpace(path) && VideoExtensions.Contains(Path.GetExtension(path));
+        }
+
         public static void Validate(LocalMediaManifest manifest, string rootDirectory, Func<string, bool> fileExists)
         {
             if (manifest == null) throw new LocalMediaManifestException("Manifest is empty or invalid JSON.");

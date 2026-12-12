@@ -5,6 +5,7 @@
     <SolidColorBrush x:Key="SystemControlHighlightAltAccentBrush" Color="White"/>
     <convert:ByteSizeConvert x:Key="byteSizeConvert"/>
     <convert:DownloadStatusConvert x:Key="downloadStatusConvert"/>
+    <controls:PlayDirectoryVisibleConvert x:Key="visibleWhenTrue"/>
   </Page.Resources>
   <Grid>
     <Grid.RowDefinitions>
@@ -12,26 +13,35 @@
       <RowDefinition Height="Auto"/>
       <RowDefinition Height="Auto"/>
     </Grid.RowDefinitions>
-    <StackPanel Grid.Row="1">
-      <ItemsControl ItemsSource="{x:Bind Path=downloadVM.CleanupFailures,Mode=OneWay}">
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="modules:DownloadCleanupTarget">
-            <StackPanel Orientation="Horizontal">
-              <TextBlock Text="{x:Bind Title}" Margin="8"/>
-              <TextBlock Text="{x:Bind FailureText}" Margin="8"/>
-              <Button Content="打开文件夹" Click="btnCleanupOpen_Click"/>
-            </StackPanel>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
-      <HyperlinkButton Content="重试清理失败的部分文件" Command="{x:Bind Path=downloadVM.RetryCleanupCommand}"/>
+    <StackPanel Grid.Row="1" Visibility="{x:Bind Path=downloadVM.HasCleanupFailures,Mode=OneWay,Converter={StaticResource visibleWhenTrue}}">
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition/>
+          <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+        <ItemsControl ItemsSource="{x:Bind Path=downloadVM.CleanupFailures,Mode=OneWay}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="modules:DownloadCleanupTarget">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{x:Bind Title}" Margin="8"/>
+                <TextBlock Text="{x:Bind FailureText}" Margin="8"/>
+                <Button Content="打开文件夹" Click="btnCleanupOpen_Click"/>
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Button Grid.Column="1" VerticalAlignment="Top" Background="Transparent" BorderThickness="0" Padding="8" Command="{x:Bind Path=downloadVM.RetryCleanupCommand}" AutomationProperties.Name="重试清理失败的文件" ToolTipService.ToolTip="重试清理失败的文件">
+          <SymbolIcon Symbol="Refresh"/>
+        </Button>
+      </Grid>
     </StackPanel>
     <Pivot>
       <Pivot.RightHeader>
-        <Grid Background="{StaticResource PivotHeaderBackground}">
+        <StackPanel Orientation="Horizontal" Background="{StaticResource PivotHeaderBackground}">
           <Button x:Name="btnMerge" Click="btnMerge_Click" Margin="8 0" FontSize="12" Visibility="Collapsed">合并视频</Button>
+          <Button x:Name="ImportCollectionButton" Click="ImportCollectionButton_Click" Margin="8 0" FontSize="12" AutomationProperties.Name="选择包含视频的文件夹">选择文件夹</Button>
           <Button x:Name="btnOpen" Click="btnOpen_Click" Margin="8 0" FontSize="12" ToolTipService.ToolTip="字幕和弹幕需要手动加载">播放本地视频</Button>
-        </Grid>
+        </StackPanel>
       </Pivot.RightHeader>
       <PivotItem Margin="0">
         <PivotItem.Header>
@@ -104,7 +114,6 @@
               <StackPanel>
                 <TextBlock Text="{x:Bind Path=downloadVM.DownloadedStatus,Mode=OneWay}" TextWrapping="Wrap"/>
                 <ProgressRing IsActive="{x:Bind Path=downloadVM.LoadingDownloaded,Mode=OneWay}" Visibility="{x:Bind Path=downloadVM.LoadingDownloaded,Mode=OneWay}"/>
-                <HyperlinkButton Content="刷新离线视频" Command="{x:Bind Path=downloadVM.RefreshDownloadedCommand}"/>
               </StackPanel>
               <toolkit:AdaptiveGridView Grid.Row="1" Padding="8" x:Name="listDowned" ItemClick="listDowned_ItemClick" StretchContentForSingleRow="false" DesiredWidth="460" SelectionMode="None" ItemsSource="{x:Bind Path=downloadVM.Downloadeds,Mode=OneWay}" IsItemClickEnabled="True">
                 <toolkit:AdaptiveGridView.ItemContainerStyle>
@@ -163,29 +172,13 @@
         <PivotItem.Header>
           <TextBlock FontSize="15">本地媒体库</TextBlock>
         </PivotItem.Header>
-        <Grid Padding="16">
-          <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition/>
-          </Grid.RowDefinitions>
-          <StackPanel>
-            <TextBlock FontSize="20" Text="本地媒体库"/>
-            <TextBlock Margin="0 6 0 12" Foreground="{ThemeResource ForegroundTextColor}" TextWrapping="Wrap">导入包含 bili-media.json 的文件夹，并查看其中的媒体条目。</TextBlock>
-            <Button x:Name="ImportCollectionButton" Content="导入并查看媒体条目" Click="ImportCollectionButton_Click" HorizontalAlignment="Left"/>
-          </StackPanel>
-          <TextBlock Grid.Row="1" Margin="0 20 0 8" FontSize="16" Text="已保存的媒体库"/>
-          <ListView x:Name="SavedCollectionsList" Grid.Row="2" IsItemClickEnabled="True" ItemClick="SavedCollectionsList_ItemClick" SelectionMode="None">
-            <ListView.ItemTemplate>
-              <DataTemplate>
-                <StackPanel Padding="8">
-                  <TextBlock FontSize="16" Text="{Binding Title}"/>
-                  <TextBlock Margin="0 4 0 0" Foreground="{ThemeResource ForegroundTextColor}"><Run Text="{Binding ItemCount, Mode=OneWay}"/> 个条目</TextBlock>
-                </StackPanel>
-              </DataTemplate>
-            </ListView.ItemTemplate>
-          </ListView>
-        </Grid>
+        <ListView x:Name="SavedCollectionsList" Padding="8" IsItemClickEnabled="True" ItemClick="SavedCollectionsList_ItemClick" SelectionMode="None">
+          <ListView.ItemTemplate>
+            <DataTemplate>
+              <TextBlock Padding="8" FontSize="16" Text="{Binding Title}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+            </DataTemplate>
+          </ListView.ItemTemplate>
+        </ListView>
       </PivotItem>
       <PivotItem Margin="0">
         <PivotItem.Header>
@@ -276,40 +269,6 @@
             </ListView.ItemTemplate>
           </ListView>
         </Grid>
-      </PivotItem>
-      <PivotItem Margin="0">
-        <PivotItem.Header>
-          <TextBlock FontSize="15">
-						导入视频
-					</TextBlock>
-        </PivotItem.Header>
-        <StackPanel>
-          <TextBlock FontSize="15" Margin="0 8 0 0" Text="视频标题"/>
-          <TextBox FontSize="15" Margin="0 8 0 0" x:Name="TitleTextBox"/>
-          <TextBlock FontSize="15" Margin="0 8 0 0" Text="视频链接"/>
-          <TextBox FontSize="15" Margin="0 8 0 0" x:Name="LinkTextBox"/>
-          <TextBlock FontSize="15" Margin="0 8 0 0" Text="预览图链接"/>
-          <TextBox FontSize="15" Margin="0 8 0 0" x:Name="ImageTextBox"/>
-          <TextBlock FontSize="15" Margin="0 8 0 0" Text="预览图文件"/>
-          <Button FontSize="15" Margin="0 8 0 0" x:Name="ImageFileButton" Click="ImageFileButton_Click"/>
-          <TextBlock FontSize="15" Margin="0 8 0 0" Text="视频文件"/>
-          <Button Content="选择视频文件" x:Name="SelectFileButton" Click="SelectFileButton_Click"/>
-          <ListView x:Name="VideosListView">
-            <ListView.ItemTemplate>
-              <DataTemplate>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Stretch">
-                  <TextBlock Text="{Binding}" HorizontalAlignment="Left"/>
-                  <Button Content="删除" Click="DeleteButton_Click" HorizontalAlignment="Right"/>
-                </StackPanel>
-              </DataTemplate>
-            </ListView.ItemTemplate>
-          </ListView>
-          <TextBlock FontSize="15" Margin="0 8 0 0" Text="字幕文件"/>
-          <TextBox IsEnabled="False" FontSize="15" Margin="0 8 0 0" Text="将自动读取【视频文件名.xml】或【danmaku.xml】"/>
-          <TextBlock FontSize="15" Margin="0 8 0 0" x:Name="SubtitleTextBox"/>
-          <Button FontSize="15" Margin="0 8 0 0" Content="生成" x:Name="GenerateButton" Click="GenerateButton_Click"/>
-          <TextBlock FontSize="15" Margin="0 8 0 0" x:Name="GenerateResult"/>
-        </StackPanel>
       </PivotItem>
     </Pivot>
     <StackPanel BorderThickness="0 1 0 0" BorderBrush="#40808080" Grid.Row="2" Padding="12 4">

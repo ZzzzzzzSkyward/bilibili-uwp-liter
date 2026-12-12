@@ -106,7 +106,7 @@ class Program
         var capture = new Capture(); capture.Run(vm.LoadDownloaded);
         Check(capture.Errors.Count == 0 && !vm.LoadingDownloaded && ReferenceEquals(before, vm.Downloadeds) && vm.DownloadedStatus.Contains("失败"), "root scan failure is caught and resets busy preserving exact rows");
         StorageFolder.OnLookup = null; capture.Run(vm.RefreshDownloaded);
-        Check(!vm.LoadingDownloaded && vm.Downloadeds.Count == 0 && vm.DownloadedStatus == "暂无离线视频", "root failure permits real refresh retry to successful empty");
+        Check(!vm.LoadingDownloaded && vm.Downloadeds.Count == 0 && vm.DownloadedStatus == "", "root failure permits real refresh retry to the blank empty state");
         PropertySet.Fail = true; await vm.LoadDownloadedAsync();
         Check(!vm.DiskAvailable && vm.DiskFree == 0 && vm.DownloadedStatus.Contains("部分"), "optional disk failure retains successful scan and marks figures unavailable");
         PropertySet.Fail = false; SettingHelper.Values[SettingHelper.Download.LOAD_OLD_DOWNLOAD] = true;
@@ -275,7 +275,13 @@ class Program
         var recXaml = File.ReadAllText(Path.Combine(root.FullName, "src/BiliLite.UWP/Pages/Home/RecommendPage.xaml")); var downXaml = File.ReadAllText(Path.Combine(root.FullName, "src/BiliLite.UWP/Pages/DownloadPage.xaml"));
         System.Xml.Linq.XDocument.Parse(recXaml); System.Xml.Linq.XDocument.Parse(downXaml);
         Check(recXaml.Contains("recommendVM.AutoLoad") && recXaml.Contains("recommendVM.StatusText") && recXaml.Contains("recommendVM.RetryCommand"), "recommendation progress/error/empty/retry and automatic eligibility wiring is present");
-        Check(downXaml.Contains("downloadVM.CleanupFailures") && downXaml.Contains("FailureText") && downXaml.Contains("btnCleanupOpen_Click") && downXaml.Contains("RetryCleanupCommand") && downXaml.Contains("DownloadedStatus"), "download read state and named retained cleanup/open-folder/retry wiring is present");
+        Check(downXaml.Contains("downloadVM.CleanupFailures") && downXaml.Contains("FailureText") && downXaml.Contains("btnCleanupOpen_Click") && downXaml.Contains("RetryCleanupCommand") && downXaml.Contains("DownloadedStatus") && downXaml.Contains("downloadVM.HasCleanupFailures") && downXaml.Contains("visibleWhenTrue"), "download read state and named retained cleanup/open-folder/retry wiring is present");
+        Check(!downXaml.Contains("刷新离线视频") && !downXaml.Contains("重试清理失败的部分文件") && !downXaml.Contains("导入视频")
+            && !downXaml.Contains("导入包含 bili-media.json") && !downXaml.Contains("已保存的媒体库")
+            && !downXaml.Contains("暂无离线视频"), "redundant download/local-library copy is gone");
+        Check(downXaml.IndexOf("x:Name=\"ImportCollectionButton\"", StringComparison.Ordinal) >= 0
+            && downXaml.IndexOf("x:Name=\"ImportCollectionButton\"", StringComparison.Ordinal) < downXaml.IndexOf("x:Name=\"btnOpen\"", StringComparison.Ordinal)
+            && downXaml.Contains("SavedCollectionsList"), "local-library actions sit in the tab row before 播放本地视频 and the saved list stays");
         var season = File.ReadAllText(Path.Combine(root.FullName, "src/BiliLite.UWP/Pages/SeasonDetailPage.xaml.cs")); Check(season.Contains("y.EpisodeID == item.id.ToString()"), "completed season episode-id predicate remains unchanged");
     }
     static async Task FinalAcceptance()

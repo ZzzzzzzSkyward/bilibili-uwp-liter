@@ -24,6 +24,55 @@ work plan and offline probes under `plan/`, long-form documentation under `docs/
 
 完整清单与状态（完成/部分/缺失）见 [docs/FEATURES.md](docs/FEATURES.md)。
 
+## 本地媒体库与索引
+
+「下载 → 本地媒体库」页签右上角的「选择文件夹」打开文件夹选择器。应用先找文件夹里的
+`bili-media.json`；没有清单时只读扫描（支持 `.mp4` `.mkv` `.mov` `.webm` `.avi`，子目录也扫），
+每条视频生成一条目，标题取文件名（去扩展名），不写、不改用户文件夹。没有索引的已保存库在重新打开时会再扫一次。
+
+需要自定义标题、轨道、字幕或弹幕时，在视频旁边放一个 `bili-media.json`（`schemaVersion` 固定为 1）。
+所有路径都相对集合根目录、用 `/` 分隔；`..`、绝对路径和盘符会被拒绝。最小示例：
+
+```json
+{
+  "schemaVersion": 1,
+  "id": "my-library",
+  "title": "我的本地媒体库",
+  "poster": "poster.jpg",
+  "items": [
+    {
+      "id": "ep1",
+      "title": "第一集",
+      "videoTracks": [
+        { "id": "video", "path": "ep1/video.mp4", "label": "原画", "default": true }
+      ],
+      "subtitleTracks": [
+        { "id": "zh", "path": "ep1/zh.srt", "label": "简体中文", "format": "srt", "default": true }
+      ],
+      "danmakuTracks": [
+        { "id": "danmaku", "path": "ep1/danmaku.xml", "format": "bilibili-xml" }
+      ]
+    },
+    {
+      "id": "ep2",
+      "title": "第二集",
+      "videoTracks": [
+        { "id": "video", "path": "ep2/video.mkv" }
+      ]
+    }
+  ]
+}
+```
+
+- `items` 至少一条，每条至少一个 `videoTracks`；`id` 在集合内、条目内、同类轨道内都不能重复。
+- `poster` 可省略；写了就必须是集合根目录下真实存在的图片。
+- 视频扩展名 `.mp4 .mkv .mov .webm .avi`；音频 `.aac .m4a .mp3 .flac .wav .ogg`；
+  字幕格式必须写 `srt`/`vtt`/`bilibili-json`；弹幕格式写 `bilibili-xml`，文件用 `.xml`。
+- 视频、音频、字幕每组最多一个 `default: true`；不写时用第一条。
+- 清单是导入前校验的：缺文件、越界路径、未知扩展名或格式都会让这次导入失败，不会只显示半份库。
+- 自动扫描生成的清单只存在内存里；再次打开会重新扫描。需要固定条目顺序或标题时，按上面的结构手写
+  `bili-media.json`。
+
 ## 快速开始
 
 需要 Visual Studio 2022 + **通用 Windows 平台开发**工作负载 + Windows 10 SDK 10.0.19041，以及 .NET SDK 8.0+（探针用）。

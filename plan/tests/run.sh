@@ -47,6 +47,8 @@ phase LM02 compile
   "$repo/src/BiliLite.UWP/Models/LocalMedia/LocalMediaTrack.cs" \
   "$repo/src/BiliLite.UWP/Services/LocalMedia/LocalMediaValidator.cs" \
   "$repo/src/BiliLite.UWP/Services/LocalMedia/LocalMediaManifestLoader.cs" \
+  "$repo/src/BiliLite.UWP/Services/LocalMedia/LocalMediaManifestBuilder.cs" \
+  "$repo/src/BiliLite.UWP/Services/LocalMedia/LocalMediaFolderScanner.cs" \
   "$repo/src/BiliLite.UWP/Services/LocalMedia/LocalMediaLibraryService.cs" \
   "$(dirname -- "${BASH_SOURCE[0]}")/LocalMediaStorageStubs.cs" \
   "$(dirname -- "${BASH_SOURCE[0]}")/LM02.cs"

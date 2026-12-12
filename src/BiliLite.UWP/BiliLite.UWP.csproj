@@ -225,6 +225,8 @@
     <Compile Include="Services\PlayerToastOverlay.cs" />
     <Compile Include="Services\PlayerToastService.cs" />
     <Compile Include="Services\LocalMedia\LocalMediaManifestLoader.cs" />
+    <Compile Include="Services\LocalMedia\LocalMediaManifestBuilder.cs" />
+    <Compile Include="Services\LocalMedia\LocalMediaFolderScanner.cs" />
     <Compile Include="Services\LocalMedia\LocalMediaLibraryService.cs" />
     <Compile Include="Services\LocalMedia\LocalMediaPlaybackAdapter.cs" />
     <Compile Include="Services\LocalMedia\LocalMediaTrackSelection.cs" />
