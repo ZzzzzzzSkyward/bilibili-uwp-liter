@@ -4,10 +4,11 @@ using BiliLite.Modules;
 namespace BiliLite.Parsing.Dynamic
 {
     /// <summary>
-    /// 预约卡的说明行：来源把时间（desc1）、预约人数（desc2）、抽奖文案（desc3）分成三个槽位，
-    /// 拼成一句"12-01 20:00 1.2万人预约"读不出哪段是哪段，也和按钮上的「预约」用词不一致。
-    /// 这里按槽位给标签：时间 开播 / N人已预约 / 抽奖文案，标签之间用一个空格分隔，不加括号；
+    /// 预约卡的文案。说明行：来源把时间（desc1）、预约人数（desc2）、抽奖文案（desc3）分成三个槽位，
+    /// 拼成一句"12-01 20:00 1.2万人预约"读不出哪段是哪段。这里按槽位给标签：
+    /// 时间 开播 / N人已预约 / 抽奖文案，标签之间用一个空格分隔，不加括号；
     /// 一段都取不到时退回来源给的整句（reserve.desc），不替来源编造文案。
+    /// 按钮：本客户端只能打开载荷给的页面，文案固定「查看」，见 ButtonText。
     /// 纯函数：不读卡片其它字段，也不做 URL/命令判断。
     /// </summary>
     public static class ReserveCardCopy
@@ -19,6 +20,12 @@ namespace BiliLite.Parsing.Dynamic
         private const string ReserveStateWord = "预约中";
         private const string ReserveWord = "预约";
         private const string ReservedWord = "已预约";
+
+        /// <summary>
+        /// 预约按钮的文案：本客户端点按钮只打开载荷给的页面，不写预约状态，所以按钮说的是「查看」，
+        /// 而不是「预约」——后者读成"点了就预约"。
+        /// </summary>
+        public const string ViewWord = "查看";
 
         public static string Format(DynamicCardModel2024_addin_reserve reserve)
         {
@@ -34,6 +41,15 @@ namespace BiliLite.Parsing.Dynamic
             AppendTag(copy, Trimmed(reserve.desc3?.text));
 
             return copy.Length == 0 ? reserve.desc ?? "" : copy.ToString();
+        }
+
+        /// <summary>
+        /// 按钮文案：载荷给了按钮（check/uncheck 任一段非空）才有按钮，文案一律是「查看」；
+        /// status 只决定图标，文案不随预约状态改——本客户端没有预约写入，按钮只有跳转一件事。
+        /// </summary>
+        public static string ButtonText(DynamicCardModel2024_addin_reserve reserve)
+        {
+            return string.IsNullOrEmpty(Trimmed(reserve?.button?.text)) ? "" : ViewWord;
         }
 
         /// <summary>

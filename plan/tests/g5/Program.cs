@@ -53,6 +53,7 @@ namespace G5Probe
             ReserveCardIsAPanelNotBareText();
             ReserveAttachmentMapsTheButton();
             ReserveAttachmentBecomesAPanel();
+            ActionRowButtonsTakeHorizontalPadding();
             ReserveCardOwnsItsAttachment();
             ReserveCopyLabelsTimeAndCount();
             AttachmentLabelsHideWireTypes();
@@ -570,13 +571,10 @@ namespace G5Probe
         private static void LongTitlesCarryATooltip()
         {
             var shell = ProductSource("src/BiliLite.UWP/Controls/Dynamic/DynamicItemControl.xaml");
-            Check(shell.Contains("ToolTipService.ToolTip=\"{x:Bind Path=Model.Title,Mode=OneWay}\"")
-                  && shell.Contains("x:Name=\"CardTitle\""),
-                "the card shell title slot shows the full title on hover");
+            Check(shell.Contains("x:Name=\"CardTitle\""),
+                "the card shell title slot exists");
 
             var templates = ProductSource("src/BiliLite.UWP/Controls/Dynamic/DynamicTemplate.xaml");
-            Check(CountOf(templates, "ToolTipService.ToolTip=\"{Binding Path=OneRowInfo.Title}\"") >= 2,
-                "both the reserve and the preview title carry a tooltip");
 
             var hot = ProductSource("src/BiliLite.UWP/Pages/Home/HotPage.xaml");
             Check(CountOf(hot, "ToolTipService.ToolTip=\"{x:Bind title}\"") == 2,
@@ -607,10 +605,8 @@ namespace G5Probe
                 "both dynamic XAML files declare the helpers namespace");
             var panel = Slice(shell, "<DataTemplate x:Key=\"AttachmentPanelTemplate\">", "</DataTemplate>");
             var row = Slice(shell, "<DataTemplate x:Key=\"AttachmentRowTemplate\">", "</DataTemplate>");
-            Check(panel.Contains(tap) && panel.Contains("ToolTipService.ToolTip=\"{Binding Title}\""),
-                "the attachment panel title opens its tooltip on tap and keeps the hover binding");
-            Check(row.Contains(tap) && row.Contains("ToolTipService.ToolTip=\"{Binding Title}\""),
-                "the attachment row title opens its tooltip on tap and keeps the hover binding");
+            Check(panel.Contains(tap), "the attachment panel title opens its tooltip on tap");
+            Check(row.Contains(tap), "the attachment row title opens its tooltip on tap");
             var cardAtIndex = shell.IndexOf("x:Name=\"CardTitle\"", StringComparison.Ordinal);
             var cardTitle = cardAtIndex < 0
                 ? ""
@@ -623,6 +619,12 @@ namespace G5Probe
             Check(!hot.Contains("TapToolTip"),
                 "the hot card keeps whole-card navigation instead of a tap tooltip");
 
+            // BR-80：字符串形式的 ToolTipService.ToolTip 由平台造一份"没有所有者"的 ToolTip，
+            // 行为再置 IsOpen 时 put_IsOpen 抛 NullReferenceException(0x80004003)。
+            // 挂 TapToolTip 的标题只能有行为自己注册的那一份提示，同一个元素上不许再有字符串 tooltip。
+            Check(!TapTitleKeepsStringTooltip(shell) && !TapTitleKeepsStringTooltip(templates),
+                "no tap-enabled title keeps a string ToolTipService.ToolTip (a platform tooltip has no owner and IsOpen throws)");
+
             var helper = ProductSource("src/BiliLite.UWP/Helpers/TapToolTip.cs");
             Check(helper.Contains("EnabledProperty") && helper.Contains("typeof(bool)")
                   && helper.Contains("DependencyProperty.RegisterAttached"),
@@ -631,21 +633,25 @@ namespace G5Probe
                   && helper.Contains("element.PointerExited += OnPointerExited;")
                   && helper.Contains("element.Unloaded += OnUnloaded;"),
                 "tap, pointer exit and unload are all wired on attach");
-            Check(helper.Contains("ToolTipService.GetToolTip(element)")
-                  && helper.Contains("ConditionalWeakTable<FrameworkElement, ToolTip>"),
-                "each element keeps its own tap tooltip beside the hover binding");
-            Check(!helper.Contains("ToolTipService.SetToolTip")
-                  && helper.Contains("tooltip.Content = text;"),
-                "the tap tooltip takes the current text instead of overwriting the hover value");
-            Check(helper.Contains("PlacementTarget = element"), "the tap tooltip is placed on its own element");
-            Check(helper.Contains("tooltip.IsOpen = true;"), "a tap opens the tooltip");
+            Check(helper.Contains("ToolTipService.SetToolTip(element, tooltip);"),
+                "the behaviour registers its own tooltip as the element's owner, so IsOpen is legal");
+            Check(!helper.Contains("PlacementTarget = element"),
+                "no orphan tooltip is placed through PlacementTarget alone");
+            Check(helper.Contains("TextBlock.TextProperty")
+                  && helper.Contains("RegisterPropertyChangedCallback"),
+                "the tooltip content follows the title's Text, so a recycled card never shows the previous title");
+            Check(helper.Contains("!element.IsLoaded"),
+                "a tap on an element that is not in the live tree does not open the tooltip");
+            Check(helper.Contains("entry.Tooltip.IsOpen = true;"), "a tap opens the registered tooltip");
             Check(helper.Contains("TimeSpan.FromSeconds(4)"), "the tooltip closes itself after four seconds");
             Check(helper.Contains("PointerDeviceType.Mouse"),
                 "only a mouse leaving closes the tooltip; touch and pen rely on the timer");
-            Check(helper.Contains("ConditionalWeakTable<ToolTip, DispatcherTimer>"),
-                "each tooltip owns its timer, so repeated taps restart rather than stack");
-            Check(helper.Contains("timer.Stop();") && helper.Contains("tooltip.IsOpen = false;"),
+            Check(helper.Contains("new DispatcherTimer { Interval = AutoCloseDelay }"),
+                "each registered tooltip owns one timer, so repeated taps restart rather than stack");
+            Check(helper.Contains("entry.Timer.Stop();") && helper.Contains("entry.Tooltip.IsOpen = false;"),
                 "repeated taps restart the timer and closing stops it");
+            Check(helper.Contains("OpenedByTap"),
+                "only a tooltip this behaviour opened is closed by it, not the platform's hover one");
             Check(!helper.Contains("e.Handled"),
                 "the tap behaviour does not swallow the tap");
             Check(ProductSource("src/BiliLite.UWP/BiliLite.UWP.csproj").Contains("Helpers\\TapToolTip.cs"),
@@ -669,6 +675,21 @@ namespace G5Probe
             Check(reserve.Contains("Visibility=\"{Binding Path=OneRowInfo.ShowCoverText}\"")
                   && reserve.Contains("OneRowInfo.CoverText"),
                 "the action appears only when the payload carries button text");
+            var actionStart = reserve.IndexOf("<HyperlinkButton", StringComparison.Ordinal);
+            var actionEnd = actionStart < 0 ? -1 : reserve.IndexOf(">", actionStart, StringComparison.Ordinal);
+            var action = actionStart < 0 || actionEnd < 0
+                ? ""
+                : reserve.Substring(actionStart, actionEnd - actionStart);
+            Check(reserve.Contains("<ColumnDefinition Width=\"*\"") && reserve.Contains("<ColumnDefinition Width=\"Auto\""),
+                "the reserve panel is a text column plus a right-hand action column");
+            Check(action.Contains("Grid.Column=\"1\"") && action.Contains("VerticalAlignment=\"Center\""),
+                "the reserve action sits in the right column, vertically centred on the text");
+            Check(action.Contains("Padding=\"12,8\"") && action.Contains("MinWidth=\"40\"")
+                  && action.Contains("MinHeight=\"40\""),
+                "the reserve action takes 12,8 padding and a 40x40 minimum target");
+            var parse = ProductSource("src/BiliLite.UWP/Controls/Dynamic/DynamicParse.cs");
+            Check(parse.Contains("CoverText = ReserveCardCopy.ButtonText(reserve),"),
+                "the reserve card labels its button from ReserveCardCopy, not from the payload's 预约 text");
             Check(reserve.Contains("OneRowInfo.Cover, Converter={StaticResource imageConvert2}"),
                 "the action icon goes through the image converter instead of binding a raw string");
             // 反向锚点：ConverterParameter 缺席时 ImageSourceConvert 会拿 null 调 ToString()，载荷带图标就抛
@@ -678,16 +699,20 @@ namespace G5Probe
                 "the commented-out reserve button is gone");
         }
         /// <summary>
-        /// BR-56：图文动态里挂的直播预约（additional.reserve）带着自己的按钮 —— 文案取 reserve.button.text
-        /// （check/uncheck 由 status 选），图标 icon_url 优先、退回 check/uncheck 的图标，跳转按钮优先、
-        /// 卡片自己的 jump_url 只是回退。改回只读 reserve.jump_url/只摊文本时下面的锚点会失败。
+        /// BR-56：图文动态里挂的直播预约（additional.reserve）带着自己的按钮 —— 图标 icon_url 优先、
+        /// 退回 check/uncheck 的图标，跳转按钮优先、卡片自己的 jump_url 只是回退。
+        /// BR-79：文案不再是载荷的「预约/已预约」——本客户端只能打开页面，统一「查看」。
+        /// 改回只读 reserve.jump_url/只摊文本/把 check-uncheck 文案直接上屏时下面的锚点会失败。
         /// </summary>
         private static void ReserveAttachmentMapsTheButton()
         {
             var card = WebCards(PhotoCard("\"additional\":" + ReserveButtonAdditional()));
             var web = DynamicAttachmentSummaries.From(card).Find(x => x.Kind == DynamicAttachmentKind.Reserve);
             Check(web != null, "a photo card's reserve attachment is mapped");
-            Check(web.ButtonText == "预约", "the reserve button text comes from reserve.button.text");
+            Check(web.ButtonText == "查看",
+                "the reserve button says 查看, not the payload's 预约: this client opens the page instead of reserving");
+            Check(!web.ButtonText.Contains("预约"),
+                "the payload's reservation wording never reaches the button");
             Check(web.ButtonIcon == "https://i0.hdslb.com/reserve.png",
                 "the reserve button icon comes from reserve.button.icon_url");
             // 反向锚点：改回只读 reserve.jump_url 时这里拿到的是预约页地址，不是按钮的直播间
@@ -713,7 +738,8 @@ namespace G5Probe
             });
             Check(unconfirmed.ButtonIcon == "//i0.hdslb.com/uncheck.png",
                 "a button without icon_url falls back to the check/uncheck icon");
-            Check(unconfirmed.ButtonText == "预约", "an unconfirmed reservation takes the uncheck text");
+            Check(unconfirmed.ButtonText == "查看",
+                "an unconfirmed reservation says 查看 instead of the uncheck text");
             Check(unconfirmed.Destination == "https://live.bilibili.com/123",
                 "a protocol-relative button jump url is normalised like the card link");
 
@@ -727,7 +753,8 @@ namespace G5Probe
                     uncheck = new DynamicCardModel2024_buttontext { text = "预约", icon_url = "https://i0.hdslb.com/uncheck.png" },
                 },
             });
-            Check(confirmed.ButtonText == "已预约", "a confirmed reservation takes the check text");
+            Check(confirmed.ButtonText == "查看",
+                "a confirmed reservation says 查看 instead of the check text");
             Check(confirmed.ButtonIcon == "https://i0.hdslb.com/top.png",
                 "button.icon_url wins over the check/uncheck icon");
 
@@ -742,11 +769,16 @@ namespace G5Probe
             });
             Check(noButtonUrl.Destination == "https://www.bilibili.com/reserve/321",
                 "the card's own jump_url is the fallback destination");
+
+            Check(ReserveCardCopy.ButtonText(null) == ""
+                  && ReserveCardCopy.ButtonText(ReserveOf("11-13 20:00", "175人预约", null, 0)) == "",
+                "a reservation without a payload button draws no button at all");
         }
 
         /// <summary>
-        /// BR-56：预约附件换成 BR-55 的面板，投票/链接/未知种类仍是安静行；按钮文案/目的地/命令缺一个
-        /// 就不画，图标非空才占位。XAML 断言钉住令牌与 imageConvert2 接线，防止面板被悄悄改回一行。
+        /// BR-56：预约附件换成 BR-55 的面板，投票/链接/未知种类仍是安静行；目的地/命令/按钮文案缺一个
+        /// 就不画，图标非空才占位。BR-79：按钮挪到面板右侧并垂直居中、内边距 12,8，文案固定「查看」。
+        /// XAML 断言钉住令牌、右列与 imageConvert2 接线，防止面板被悄悄改回一行。
         /// </summary>
         private static void ReserveAttachmentBecomesAPanel()
         {
@@ -773,7 +805,21 @@ namespace G5Probe
                   && panel.Contains("Command=\"{Binding OpenCommand}\"")
                   && panel.Contains("CommandParameter=\"{Binding Destination}\"")
                   && panel.Contains("Text=\"{Binding ButtonText}\""),
-                "the panel button shows the payload's text and opens the payload's route");
+                "the panel button shows the 查看 label and opens the payload's route");
+            var panelActionStart = panel.IndexOf("<HyperlinkButton", StringComparison.Ordinal);
+            var panelActionEnd = panelActionStart < 0
+                ? -1
+                : panel.IndexOf(">", panelActionStart, StringComparison.Ordinal);
+            var panelAction = panelActionStart < 0 || panelActionEnd < 0
+                ? ""
+                : panel.Substring(panelActionStart, panelActionEnd - panelActionStart);
+            Check(panel.Contains("<ColumnDefinition Width=\"*\"") && panel.Contains("<ColumnDefinition Width=\"Auto\""),
+                "the attachment panel is a text column plus a right-hand action column");
+            Check(panelAction.Contains("Grid.Column=\"1\"") && panelAction.Contains("VerticalAlignment=\"Center\""),
+                "the attachment action sits in the right column, vertically centred on the text");
+            Check(panelAction.Contains("Padding=\"12,8\"") && panelAction.Contains("MinWidth=\"40\"")
+                  && panelAction.Contains("MinHeight=\"40\""),
+                "the attachment action takes 12,8 padding and a 40x40 minimum target");
             Check(panel.Contains("Width=\"16\" Height=\"16\"")
                   && panel.Contains("Source=\"{Binding ButtonIcon, Converter={StaticResource imageConvert2}")
                   && panel.Contains("Visibility=\"{Binding IconVisibility}\""),
@@ -809,7 +855,7 @@ namespace G5Probe
                 Title = "10月新番OP/ED鉴赏会！",
                 Desc = "11-13 20:00 直播 175人预约",
                 Destination = "https://live.bilibili.com/123",
-                ButtonText = "预约",
+                ButtonText = "查看",
                 ButtonIcon = "https://i0.hdslb.com/reserve.png",
             }, command);
             Check(reserve.ShowPanel, "a reserve attachment selects the panel");
@@ -855,7 +901,7 @@ namespace G5Probe
             {
                 Kind = DynamicAttachmentKind.Reserve,
                 Title = "只有文案",
-                ButtonText = "预约",
+                ButtonText = "查看",
             }, command);
             Check(noRoute.ButtonVisibility == Visibility.Collapsed,
                 "a reserve panel without a destination draws no button");
@@ -865,7 +911,7 @@ namespace G5Probe
                 Kind = DynamicAttachmentKind.Reserve,
                 Title = "没有命令",
                 Destination = "https://live.bilibili.com/123",
-                ButtonText = "预约",
+                ButtonText = "查看",
             }, null);
             Check(noCommand.ButtonVisibility == Visibility.Collapsed,
                 "a reserve panel without an open command draws no button");
@@ -875,10 +921,28 @@ namespace G5Probe
                 Kind = DynamicAttachmentKind.Reserve,
                 Title = "没有图标",
                 Destination = "https://live.bilibili.com/123",
-                ButtonText = "预约",
+                ButtonText = "查看",
             }, command);
             Check(noIcon.IconVisibility == Visibility.Collapsed,
                 "a button without an icon hides the icon instead of drawing a placeholder");
+        }
+
+        /// <summary>
+        /// BR-79：互动栏三个动作（转发/评论/点赞；点赞有普通/已赞两枚按钮，共四枚）的横向内边距从 0 加到 12,0，
+        /// 点按区域不再只有图标 + 计数本身；40×40 的最小目标不改，退回 Padding="0" 时下面的锚点会失败。
+        /// </summary>
+        private static void ActionRowButtonsTakeHorizontalPadding()
+        {
+            var shell = ProductSource("src/BiliLite.UWP/Controls/Dynamic/DynamicItemControl.xaml");
+            var start = shell.IndexOf("<Grid x:Name=\"ActionRow\"", StringComparison.Ordinal);
+            Check(start >= 0, "the interaction row still exists");
+            var row = start < 0 ? "" : shell.Substring(start);
+            Check(CountOf(row, "Padding=\"12,0\"") == 4,
+                "all four interaction buttons take 12,0 horizontal padding");
+            Check(CountOf(row, "MinWidth=\"40\" MinHeight=\"40\"") == 4,
+                "every padded interaction button keeps its 40x40 minimum target");
+            Check(!row.Contains("Padding=\"0\""),
+                "no interaction button falls back to zero padding");
         }
 
         /// <summary>
@@ -1339,6 +1403,20 @@ namespace G5Probe
 
             var end = source.IndexOf(to, start + from.Length, StringComparison.Ordinal);
             return end < 0 ? source.Substring(start) : source.Substring(start, end - start);
+        }
+
+        /// <summary>
+        /// BR-80：挂 TapToolTip 的标题若同时留着字符串 ToolTipService.ToolTip，平台会给它造一份没有所有者的
+        /// ToolTip，行为再置 IsOpen 时 put_IsOpen 抛 NullReferenceException(0x80004003)。
+        /// </summary>
+        private static bool TapTitleKeepsStringTooltip(string xaml)
+        {
+            foreach (var line in xaml.Split('\n'))
+            {
+                if (!line.Contains("TapToolTip.Enabled=\"True\"")) continue;
+                if (line.Contains("ToolTipService.ToolTip")) return true;
+            }
+            return false;
         }
 
         private static int CountOf(string haystack, string needle)

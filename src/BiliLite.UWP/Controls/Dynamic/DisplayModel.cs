@@ -36,7 +36,9 @@ namespace BiliLite.Controls.Dynamic
         public string Desc { get; set; } = "";
         /// <summary>归一化后的目的地；空串表示没有目的地，只能当文本读。</summary>
         public string Destination { get; set; } = "";
-        /// <summary>预约按钮的文案（check/uncheck 由 status 选出）；其它种类与没有按钮时都是空串。</summary>
+        /// <summary>
+        /// 预约按钮的文案：本客户端只能打开载荷的页面，统一「查看」；载荷没有按钮文案时为空串（不画按钮）。
+        /// </summary>
         public string ButtonText { get; set; } = "";
         /// <summary>预约按钮的图标地址；只有真能画按钮的附件才有值。</summary>
         public string ButtonIcon { get; set; } = "";
@@ -73,7 +75,7 @@ namespace BiliLite.Controls.Dynamic
                     Desc = ReserveCardCopy.Format(reserve),
                     // 直播预约的跳转在 button.jump_url；reserve.jump_url 是卡片自己的地址，按钮优先
                     Destination = WireScalars.NormalizeWebUrl(FirstPresent(button?.jump_url, reserve.jump_url)),
-                    ButtonText = button?.text ?? "",
+                    ButtonText = ReserveCardCopy.ButtonText(reserve),
                     // web 来源填 button.icon_url，protobuf 来源只填 check/uncheck 的图标；两处都空就没有图标
                     ButtonIcon = FirstPresent(button?.icon_url, button?.icon),
                 });
@@ -209,7 +211,7 @@ namespace BiliLite.Controls.Dynamic
         public Visibility OpenVisibility { get; private set; }
         /// <summary>预约附件用面板渲染（BR-55 的预约语言）；其它种类仍是安静的一行。</summary>
         public bool ShowPanel { get; private set; }
-        /// <summary>面板按钮的文案，取自 reserve.button.text；空串就是不画按钮。</summary>
+        /// <summary>面板按钮的文案，固定「查看」（客户端只能跳转）；空串就是不画按钮。</summary>
         public string ButtonText { get; private set; }
         /// <summary>面板按钮的图标，取自 reserve.button 的 icon_url（回退 check/uncheck 图标）。</summary>
         public string ButtonIcon { get; private set; }

@@ -393,7 +393,8 @@ namespace BiliLite.Controls.Dynamic
                                 Title = item.title,
                                 Desc = ReserveCardCopy.Format(reserve),
                                 Subtitle = item.desc,
-                                CoverText = reserve?.button?.text,
+                                // 按钮只打开载荷给的页面：载荷有按钮才有「查看」，不按 check/uncheck 换成预约状态词
+                                CoverText = ReserveCardCopy.ButtonText(reserve),
                                 Cover = reserve?.button?.icon_url,
                                 Url = reserve?.jump_url ?? item.jumpurl ?? "",
                             };

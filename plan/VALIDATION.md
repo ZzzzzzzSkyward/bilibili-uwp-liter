@@ -403,3 +403,12 @@ Compiled with `build-release-x64.ps1 -Fast -NoVersionBump -SkipProjectReferences
 | Comments show characters, not entities (BR-66) | `ec92550` | a comment containing quotes / `&` / `<` renders the characters; a comment whose text contains `&quot;` no longer prints `&quot;`. Replies and the video description behave the same, `[表情]` still renders as images, av/BV ids still link |
 | Empty 节点 / 本地轨道 pivots stay hidden (BR-67) | `9fdfbf4` + `b95f2ab` | player settings sidebar on a normal video: no `节点`, no `本地轨道` header. Open the sidebar before playback starts: it opens on 弹幕 with content. On an interactive video the `节点` tab appears once nodes are loaded and follows a branch change; after switching episodes it never shows the previous video's nodes. A manifest/collection playback with tracks shows `本地轨道`, one without hides it |
 
+## Compiled 2026-12-13 — card title tap tooltip (BR-80, compile only)
+
+Compiled from the working copy with `build-release-x64.ps1 -Fast -NoVersionBump` (0 errors, no MSIX produced);
+`plan/tests/g5` 352, `cardlayout` 761, `g3` 105 + 386. It shares XAML hunks with BR-79's layout change, so both land in
+one commit; no device row below has run.
+
+| Item | Commit(s) | Confirm on the device |
+| --- | --- | --- |
+| A tap on a card title opens the full text instead of throwing (BR-80) | working tree | click a truncated card title on 动态 (feed card header title, 预约 panel title, attachment panel/row title) and tap the same with touch or pen: the whole title appears for about four seconds and then closes, and hovering still shows it as before. `LocalState\log\2026xxxx.log` must carry no `0x80004003` / `ToolTip.put_IsOpen` entry. Scroll a card out of view and back, then tap another title: the tooltip shows the title of the card you tapped, not the previous one |

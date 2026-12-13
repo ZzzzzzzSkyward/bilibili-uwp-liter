@@ -640,3 +640,74 @@ gitignore 的 `BiliLite.UWP_TemporaryKey.pfx` 同步为同一私钥备份。清�
 验收：`build-release-x64.ps1 -OutputDir Z:/` 生成 `1.0.9.71`，MSIX 为 79 MB，
 `signtool verify /pa /v` 通过；包内仍是 8 KB 根启动器 + `entrypoint/BiliLiter.exe`（4.8 MB）。
 真机安装/启动与 UI 未验证。
+
+## BR-79 — 预约卡的按钮压在左下角，互动栏内边距为 0（维护者 2026-12-13，带截图）
+
+维护者：1) 预约面板的按钮移到右侧并垂直居中；2) 加大按钮内边距，让可触区域更大；
+3) 文案改成「查看」（未实现预约功能时）；随后追加 4) 卡片下面的转发/评论/点赞三个按钮也加大左右内边距。
+
+有没有预约功能：没有。本客户端对预约只有跳转——`reserve.button` 只贡献 check/uncheck 的文案与图标，
+按钮的 Click 走 `LaunchUrlCommand`（独立卡）/ `OpenCommand`（附件面板）打开 `reserve.button.jump_url`
+（回退 `reserve.jump_url`）；全仓只有 `DynamicParse` 里一段注释保留
+`dynamic_mix/.../reserve_attach_card_button` 的地址，没有任何调用。所以按钮是"打开页面"而不是"预约"，
+载荷的「预约/已预约」会读成"点了就预约"。
+
+处理：
+- `Controls/Dynamic/DynamicTemplate.xaml` 的 `Reserve` 模板与 `Controls/Dynamic/DynamicItemControl.xaml` 的
+  `AttachmentPanelTemplate` 改成两列 Grid：角标/标题/说明占 `*` 列，按钮占 `Auto` 列、
+  `VerticalAlignment="Center"`，与文案列留 12；按钮 `Padding="12,8"`、`MinWidth/MinHeight 40`，
+  可触区域不小于 40×40（与互动栏同一口径）。两块面板仍是同一套语言。
+- 文案统一「查看」：`Parsing/Dynamic/ReserveCardCopy.cs` 新增 `ViewWord` 与 `ButtonText(reserve)`
+  （载荷有 check/uncheck 文案时返回「查看」，否则空串→不画按钮）；`DynamicParse` 的 Reserve 分支与
+  `DisplayModel.cs` 的附件摘要都改用它，check/uncheck 的文本不再上屏（status 仍决定图标）。
+- 互动栏（`DynamicItemControl.xaml` 的 `ActionRow`）四枚按钮（转发/评论/点赞；点赞有普通/已赞两枚）
+  `Padding` 0 → `12,0`，`MinWidth/MinHeight 40` 不变；文件顶部的令牌表同步。
+  内边距在按钮内部，图标相对卡片正文右移 12，点按区因此从图标左右各外扩 12。
+
+`plan/tests/g5` 本条新增 15 项（335 → 350）：两处面板的右列/垂直居中/12,8/40×40、预约按钮文案从载荷改为「查看」
+（含"载荷没有按钮就不画"），互动栏四枚按钮的 `12,0` 与 40×40 负向锚点（退回 `Padding="0"` 会失败）；
+旧断言 `ButtonText == "预约"/"已预约"` 同步改写。同一工作区另有一条在途改动（BR-80 的 tooltip 归属修复）
+也在这份 g5 与两个模板的标题行上，当前合计 PASS 352。
+
+验收（离线；真机未验证）：`plan/tests/g5` PASS 350（本条落地时）/ 352（与在途改动合跑）；
+`plan/tests/g3` PASS 386；`build-release-x64.ps1 -Fast -NoVersionBump` 0 错误
+（只有既有的 WMC1500/WMC1506/PRI257）。真机上面板右侧按钮的位置、垂直居中与两处内边距仍待维护者验证。
+
+本条与 BR-80 同一提交落地：两份改动共用两个模板的标题行，分开提交会把其中一份拆成坏 XAML。
+
+## BR-80 — 点标题时 ToolTip.put_IsOpen 抛 NullReferenceException（维护者 2026-12-13，1.0.9.72）
+
+现象：鼠标点到动态卡片的标题（维护者先注意到的是 直播预约 卡）报
+`HResult=0x80004003|System.NullReferenceException: Object reference not set to an instance of an object.`，
+栈顶是 `Windows.UI.Xaml.Controls.ToolTip.put_IsOpen(Boolean value)` → `BiliLite.Helpers.TapToolTip.OnTapped`。
+全文提示一次都没出现。`0x80004003` 是 E_POINTER，被 WinRT 投影成 NullReferenceException。
+
+证据（本机 `LocalState\log`）：
+- `20261213.log`：12:46:36.6116 动态一页 19 条发布；12:46:41.6136 与 12:47:13.5375 各一次同一栈，
+  两次之间没有别的日志 —— 就是两次点标题，两次都抛。
+- `20261115.log`：22:22:14.3763 进入 动态 页，22:22:15.9650 同一个栈，22:22:16.1025 已经在拉
+  `web-interface/view`（卡片点击的跳转）。也就是说 BR-58 的「点标题看全文」从来没有成功打开过提示，
+  每次点击都在抛，只是被全局错误日志吞掉，悬停那份照旧可用。
+
+根因：平台要求 ToolTip 先挂到所有者（`ToolTipService.SetToolTip` / `ToolTipService.ToolTip`），
+`ToolTip.PlacementTarget` 只是定位锚点。`Helpers/TapToolTip.cs` 之前用 `new ToolTip { PlacementTarget = element }`
+造一份私有 ToolTip 再置 `IsOpen`：这份 ToolTip 没有所有者，`put_IsOpen` 拿不到可用容器就返回 E_POINTER。
+`ToolTip.IsOpen` 文档写明 "If you set the IsOpen property to true in your app code before the ToolTip is
+assigned to an owner, an exception is thrown."
+
+处理（提示改由行为注册，悬停与点击共用同一份「有所有者」的 ToolTip）：
+- `Helpers/TapToolTip.cs`：`Enabled` 置位时建 ToolTip 并用 `ToolTipService.SetToolTip(element, tooltip)`
+  注册到元素；`Content` 由 `TextBlock.Text` 同步（`RegisterPropertyChangedCallback(TextBlock.TextProperty)`），
+  列表回收复用不会显示上一条；点击只置这一份的 `IsOpen`，4 秒、鼠标离开、`Unloaded` 收尾；只关自己打开的
+  （平台悬停打开的留给平台）；`!element.IsLoaded` 不打开；`Unloaded` 只停表不写 `IsOpen`
+  （所有者已离树的窗口期同样会抛）。删掉原来的 `PlacementTarget` + 私有 ToolTip 与
+  `ConditionalWeakTable<FrameworkElement, ToolTip>`。
+- 五个会截断的动态标题（`DynamicItemControl.xaml` 的附件面板标题 / 附件行标题 / `CardTitle`、
+  `DynamicTemplate.xaml` 的 Reserve 标题与 OneRow 标题）去掉字符串形式的 `ToolTipService.ToolTip`：
+  平台给字符串另外造的那一份 ToolTip 没有所有者，正是崩溃来源；提示改由行为注册。
+
+验收（离线；真机未验证）：`plan/tests/g5` 350 → 352（五个标题都只留 `TapToolTip.Enabled`、不再有字符串
+`ToolTipService.ToolTip`；行为里有 `ToolTipService.SetToolTip(element, tooltip);`、没有 `PlacementTarget = element`，
+Content 跟 Text 同步、只关自己打开的）；`build-release-x64.ps1 -Fast -NoVersionBump` 0 错误
+（只有既有的 WMC1500/WMC1506/PRI257）；`cardlayout` 761、`g3` 105+386 PASS。
+真机上点标题应出现约 4 秒的全文提示、日志无 `0x80004003`，见 `plan/VALIDATION.md` 的 2026-12-13 行。
