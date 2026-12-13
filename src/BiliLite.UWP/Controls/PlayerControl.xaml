@@ -197,7 +197,9 @@
     <SolidColorBrush x:Key="ListViewItemForegroundSelected" Color="{ThemeResource HighLightColor}"/>
   </UserControl.Resources>
   <Grid Background="Black">
-    <SplitView x:Name="SplitView" PanePlacement="Right" PaneBackground="{ThemeResource TransparentLayer}">
+    <!--SplitView 的默认模板会在 PaneRoot 右侧留出 1 像素的边框位,那块地方露出下面的视频。
+        整个 SplitView 向右多伸 1 像素,多出的那条落在右侧详情栏下面,由详情栏盖住-->
+    <SplitView x:Name="SplitView" PanePlacement="Right" PaneBackground="{ThemeResource TransparentLayer}" Margin="0 0 -1 0">
       <SplitView.Pane>
         <Grid x:Name="Setting">
           <Pivot x:Name="SettingPivot" RequestedTheme="Dark">
@@ -772,8 +774,9 @@
           <Image Source="ms-appx:///Assets/Icon/ic_play.png"/>
         </HyperlinkButton>
         <Button x:Name="BtnFoucs" Width="0" Height="0" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="-8 -8 0 0" Background="Transparent" BorderThickness="0"/>
-        <!--抽屉外的空白:点一下就收。摆在抽屉之前,抽屉的 380 像素盖在它上面,点抽屉不会被它抢走-->
-        <Grid x:Name="DirectoryScrim" Visibility="Collapsed" Opacity="0" Background="#66000000"
+        <!--抽屉外的空白:点一下就收。摆在抽屉之前,抽屉的 380 像素盖在它上面,点抽屉不会被它抢走。
+            底色必须是透明但非空,否则接不到点击;画面变暗交给抽屉自己的亚克力,这里不再压一层黑-->
+        <Grid x:Name="DirectoryScrim" Visibility="Collapsed" Opacity="0" Background="Transparent"
               Tapped="DirectoryScrim_Tapped" DoubleTapped="DirectoryScrim_DoubleTapped"
               PointerPressed="DirectoryScrim_PointerPressed" PointerReleased="DirectoryScrim_PointerReleased"/>
         <!--播放目录:播放器内部的全高抽屉。只盖住视频,不碰播放、全屏、铺满和设置面板-->

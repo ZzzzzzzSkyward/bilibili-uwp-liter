@@ -273,8 +273,19 @@ class Program
         // Source wiring assertions complement executed bodies; they do not certify XAML compilation/rendering.
         var root = new DirectoryInfo(AppContext.BaseDirectory); while (root != null && !Directory.Exists(Path.Combine(root.FullName, "src/BiliLite.UWP"))) root = root.Parent;
         var recXaml = File.ReadAllText(Path.Combine(root.FullName, "src/BiliLite.UWP/Pages/Home/RecommendPage.xaml")); var downXaml = File.ReadAllText(Path.Combine(root.FullName, "src/BiliLite.UWP/Pages/DownloadPage.xaml"));
-        System.Xml.Linq.XDocument.Parse(recXaml); System.Xml.Linq.XDocument.Parse(downXaml);
+        var rec = System.Xml.Linq.XDocument.Parse(recXaml); System.Xml.Linq.XDocument.Parse(downXaml);
         Check(recXaml.Contains("recommendVM.AutoLoad") && recXaml.Contains("recommendVM.StatusText") && recXaml.Contains("recommendVM.RetryCommand"), "recommendation progress/error/empty/retry and automatic eligibility wiring is present");
+        var footer = rec.Descendants().FirstOrDefault(e => e.Name.LocalName == "MyAdaptiveGridView.Footer");
+        var footerRow = footer?.Descendants().FirstOrDefault(e => e.Name.LocalName == "StackPanel" && (string)e.Attribute("Orientation") == "Horizontal");
+        var refresh = footerRow?.Elements().FirstOrDefault(e => e.Name.LocalName == "Button" && (string)e.Attribute("Content") == "刷新");
+        var more = footerRow?.Elements().FirstOrDefault(e => e.Name.LocalName == "Button" && (string)e.Attribute("Content") == "加载更多");
+        Check(refresh != null && more != null
+            && (string)refresh.Attribute("Command") == "{x:Bind Path=recommendVM.RetryCommand}"
+            && (string)more.Attribute("Command") == "{x:Bind Path=recommendVM.LoadMoreCommand}",
+            "recommend footer puts 刷新 and 加载更多 on one row with their original commands");
+        Check(footer != null && !footer.Descendants().Any(e => e.Name.LocalName == "HyperlinkButton")
+            && !recXaml.Contains("刷新 / 重试"),
+            "recommend footer renders the two actions as plain text, not hyperlinks");
         Check(downXaml.Contains("downloadVM.CleanupFailures") && downXaml.Contains("FailureText") && downXaml.Contains("btnCleanupOpen_Click") && downXaml.Contains("RetryCleanupCommand") && downXaml.Contains("DownloadedStatus") && downXaml.Contains("downloadVM.HasCleanupFailures") && downXaml.Contains("visibleWhenTrue"), "download read state and named retained cleanup/open-folder/retry wiring is present");
         Check(!downXaml.Contains("刷新离线视频") && !downXaml.Contains("重试清理失败的部分文件") && !downXaml.Contains("导入视频")
             && !downXaml.Contains("导入包含 bili-media.json") && !downXaml.Contains("已保存的媒体库")

@@ -271,8 +271,10 @@ namespace Ux5Probe
                 "source: the scrim takes the press and release the player would otherwise see");
             Check(scrimTag.Contains("Visibility=\"Collapsed\""),
                 "source: the scrim starts out of the way");
-            Check(scrimTag.Contains("Background="),
-                "source: the scrim has a background, otherwise nothing hits it");
+            Check(scrimTag.Contains("Background=\"Transparent\""),
+                "source: the scrim keeps a hit-testable but transparent background");
+            Check(!scrimTag.Contains("#66000000") && !scrimTag.Contains("#99000000"),
+                "source: the scrim no longer darkens the video");
             Check(scrimTag.Contains("Opacity=\"0\""),
                 "source: the scrim starts transparent and is faded in by the open storyboard");
 

@@ -3,6 +3,23 @@
   <Page.Resources>
     <covert:ColorConvert x:Key="colorConvert"/>
     <covert:CountDisplayConvert x:Key="countDisplayConvert"/>
+    <!-- 推荐页尾部只有两个字:刷新和加载更多。没有链接语义,也不画按钮底板,只是可点的普通文字 -->
+    <Style x:Key="RecommendFooterTextButtonStyle" TargetType="Button">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="8 4"/>
+      <Setter Property="MinWidth" Value="0"/>
+      <Setter Property="MinHeight" Value="32"/>
+      <Setter Property="Foreground" Value="{ThemeResource ForegroundTextColor}"/>
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <ContentPresenter x:Name="TextContent" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" Foreground="{TemplateBinding Foreground}" Padding="{TemplateBinding Padding}" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
     <Flyout x:Name="Menu">
       <ListView ItemClick="ListMenu_ItemClick" ItemsSource="{Binding Path=three_point_v2}" ScrollViewer.VerticalScrollMode="Disabled" SelectionMode="None" IsItemClickEnabled="True">
         <ListView.ItemContainerStyle>
@@ -164,13 +181,11 @@
           <controls:MyAdaptiveGridView.Footer>
             <StackPanel>
               <TextBlock Text="{x:Bind Path=recommendVM.StatusText,Mode=OneWay}" HorizontalAlignment="Center" TextWrapping="Wrap"/>
-              <HyperlinkButton Content="刷新 / 重试" Command="{x:Bind Path=recommendVM.RetryCommand}" HorizontalAlignment="Center"/>
-              <Grid>
-              <HyperlinkButton Visibility="{x:Bind Path=recommendVM.Loading,Mode=OneWay,Converter={StaticResource display}}" Foreground="{ThemeResource ForegroundTextColor}" HorizontalAlignment="Center" Command="{x:Bind Path=recommendVM.LoadMoreCommand}">
-                <TextBlock>加载更多</TextBlock>
-              </HyperlinkButton>
-              <ProgressRing IsActive="True" HorizontalAlignment="Center" Visibility="{x:Bind Path=recommendVM.Loading,Mode=OneWay}"/>
-              </Grid>
+              <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                <Button Style="{StaticResource RecommendFooterTextButtonStyle}" Content="刷新" Command="{x:Bind Path=recommendVM.RetryCommand}"/>
+                <Button Style="{StaticResource RecommendFooterTextButtonStyle}" Content="加载更多" Margin="24 0 0 0" Visibility="{x:Bind Path=recommendVM.Loading,Mode=OneWay,Converter={StaticResource display}}" Command="{x:Bind Path=recommendVM.LoadMoreCommand}"/>
+                <ProgressRing Width="20" Height="20" Margin="12 0 0 0" VerticalAlignment="Center" IsActive="True" Visibility="{x:Bind Path=recommendVM.Loading,Mode=OneWay}"/>
+              </StackPanel>
             </StackPanel>
           </controls:MyAdaptiveGridView.Footer>
         </controls:MyAdaptiveGridView>

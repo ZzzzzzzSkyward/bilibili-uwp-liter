@@ -68,7 +68,8 @@ namespace Ux1bProbe
             Check(model.CurrentPositionText == "P2/3", "the current position text names the part");
             Check(rows[0].Duration == "01:30" && rows[2].Duration == "01:01:12",
                 "row durations are formatted, hours included");
-            Check(rows[1].Title == "P2 正片", "the row keeps the part title");
+            Check(rows[0].Title == "开场" && rows[1].Title == "正片" && rows[2].Title == "结尾",
+                "the row drops the P-number prefix that the ordinal column already shows");
             Check(PlayDirectoryBuilder.FormatDuration(600) == "10:00"
                 && PlayDirectoryBuilder.FormatDuration(59) == "00:59"
                 && Rows(PlayDirectoryBuilder.FromParts(Parts(Part("cid-9", "十分钟", 600), Part("cid-8", "一分钟", 60)), 0, "x", false),
@@ -95,6 +96,12 @@ namespace Ux1bProbe
             var past = PlayDirectoryBuilder.FromParts(Parts(Part("a", "P1", 1), Part("b", "P2", 1)), 9, "x", false);
             Check(Rows(past, PlayDirectorySectionKind.Parts)[1].IsCurrent,
                 "an out-of-range index clamps to the last part instead of dropping the flag");
+
+            var mismatch = PlayDirectoryBuilder.FromParts(
+                Parts(Part("a", "P9 保留", 1), Part("b", "P2 正片", 1)), 0, "x", false);
+            Check(Rows(mismatch, PlayDirectorySectionKind.Parts)[0].Title == "P9 保留"
+                && Rows(mismatch, PlayDirectorySectionKind.Parts)[1].Title == "正片",
+                "a P-number that does not match the row ordinal stays part of the title");
         }
 
         private static void CollectionDirectory()

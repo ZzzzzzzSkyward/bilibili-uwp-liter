@@ -26,6 +26,7 @@ namespace PlayerToolbarProbe
             PivotCases();
             PivotNeverEmptyCases();
             NullSignalCases();
+            PlayerPaneSeam();
 
             Console.WriteLine();
             if (failures.Count == 0)
@@ -259,6 +260,21 @@ namespace PlayerToolbarProbe
             Check("没有信号:全部藏(节点标签)", verdict.ShowNodePivot, false);
             Check("没有信号:全部藏(本地轨道标签)", verdict.ShowLocalTracksPivot, false);
             Check("没有信号:全部藏(弹幕列表)", verdict.ShowDanmakuList, false);
+        }
+
+        /// <summary>
+        /// 设置栏(右上角更多按钮打开)的 SplitView 默认模板会在 PaneRoot 右缘留 1 像素边框位,
+        /// 那条缝会露出下面的视频。XAML 用 1 像素的负右外边距把它推到右侧详情栏下面。
+        /// </summary>
+        private static void PlayerPaneSeam()
+        {
+            var xaml = PlayerControlXaml();
+            var start = xaml.IndexOf("<SplitView x:Name=\"SplitView\"", StringComparison.Ordinal);
+            var end = start < 0 ? -1 : xaml.IndexOf('>', start);
+            var tag = end > start ? xaml.Substring(start, end - start + 1) : string.Empty;
+            Check("设置栏开在右侧", tag.Contains("PanePlacement=\"Right\""), true);
+            Check("设置栏从关闭状态开始", tag.Contains("IsPaneOpen=\"True\""), false);
+            Check("设置栏右缘推出 1 像素补住模板缝", tag.Contains("Margin=\"0 0 -1 0\""), true);
         }
 
         private static void Check(string label, object actual, object expected)

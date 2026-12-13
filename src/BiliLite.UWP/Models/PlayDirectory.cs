@@ -551,7 +551,7 @@ namespace BiliLite.Models.Common
                 rows.Add(new PlayDirectoryRow
                 {
                     Key = key,
-                    Title = part == null ? "" : part.Title,
+                    Title = part == null ? "" : PartTitleWithoutOrdinal(part.Title, i + 1),
                     Duration = FormatDuration(part == null ? 0 : part.DurationSeconds),
                     Ordinal = i + 1,
                     IsCurrent = i == index,
@@ -1184,6 +1184,19 @@ namespace BiliLite.Models.Common
             if (seconds < 0) seconds = 0;
             var duration = TimeSpan.FromSeconds(seconds);
             return seconds >= 3600 ? duration.ToString(@"hh\:mm\:ss") : duration.ToString(@"mm\:ss");
+        }
+
+        /// <summary>
+        /// 分P行的显示标题。播放器把标题写成 "P1 序章",目录左列已经单独画了行号 1,
+        /// 只去掉与行号一致的那一个前缀;标题自己以 P 开头的,或编号对不上的,原样保留。
+        /// </summary>
+        public static string PartTitleWithoutOrdinal(string title, int ordinal)
+        {
+            if (string.IsNullOrEmpty(title) || ordinal < 1) return title ?? "";
+            var prefix = "P" + ordinal.ToString(CultureInfo.InvariantCulture);
+            if (title.Length <= prefix.Length || !title.StartsWith(prefix, StringComparison.Ordinal)) return title;
+            if (!char.IsWhiteSpace(title[prefix.Length])) return title;
+            return title.Substring(prefix.Length).TrimStart();
         }
 
         /// <summary>
