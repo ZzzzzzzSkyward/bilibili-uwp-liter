@@ -40,7 +40,7 @@
         <StackPanel Orientation="Horizontal" Background="{StaticResource PivotHeaderBackground}">
           <Button x:Name="btnMerge" Click="btnMerge_Click" Margin="8 0" FontSize="12" Visibility="Collapsed">合并视频</Button>
           <Button x:Name="ImportCollectionButton" Click="ImportCollectionButton_Click" Margin="8 0" FontSize="12" AutomationProperties.Name="选择包含视频的文件夹">选择文件夹</Button>
-          <Button x:Name="btnOpen" Click="btnOpen_Click" Margin="8 0" FontSize="12" ToolTipService.ToolTip="字幕和弹幕需要手动加载">播放本地视频</Button>
+          <Button x:Name="btnOpen" Click="btnOpen_Click" Margin="8 0" FontSize="12" ToolTipService.ToolTip="字幕和弹幕需要手动加载">打开视频</Button>
         </StackPanel>
       </Pivot.RightHeader>
       <PivotItem Margin="0">

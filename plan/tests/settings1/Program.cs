@@ -196,6 +196,12 @@ namespace SETTINGS1
             Check(regexHandler.Contains("ShowRegexError"),
                 "a rejected pattern is reported next to the input instead of only being logged");
 
+            var helpMd = File.ReadAllText(Path.Combine(root, "src/BiliLite.UWP/Assets/Text/help.md"));
+            Check(helpMd.Contains("## 本地媒体库索引") && helpMd.Contains("bili-media.json") && helpMd.Contains("schemaVersion"),
+                "the help page carries the local media index reference");
+            Check(helpMd.Contains("Episodes/S01E01/video.mkv") && helpMd.Contains("\"enabledByDefault\""),
+                "the reference example shows a relative asset path and the danmaku default flag");
+
             var settingPageXaml = File.ReadAllText(Path.Combine(root, "src/BiliLite.UWP/Pages/SettingPage.xaml"));
             Check(Regex.IsMatch(settingPageXaml,
                     "<TextBlock x:Name=\"DanmuSettingRegexError\"[^>]*Visibility=\"Collapsed\""),

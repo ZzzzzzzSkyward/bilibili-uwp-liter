@@ -711,3 +711,35 @@ assigned to an owner, an exception is thrown."
 Content 跟 Text 同步、只关自己打开的）；`build-release-x64.ps1 -Fast -NoVersionBump` 0 错误
 （只有既有的 WMC1500/WMC1506/PRI257）；`cardlayout` 761、`g3` 105+386 PASS。
 真机上点标题应出现约 4 秒的全文提示、日志无 `0x80004003`，见 `plan/VALIDATION.md` 的 2026-12-13 行。
+
+## BR-81 — 「播放本地视频」名不副实，应用里也没有本地媒体库索引的构造说明（维护者 2026-12-13）
+
+维护者：1) 下载页 本地媒体库 一栏的「播放本地视频」文案改成「打开视频」；
+2) 应用里看不到本地媒体库索引怎么构造，写一段技术文档放进 设置 的页面。
+
+为什么原名不成立：`btnOpen` 的 Click 走 `FileOpenPicker` 选一个文件，再交给 `PlaySingleFile` —— 选完没有集合、
+没有条目、没有轨道，它不是"播放本地媒体库里的某一集"。本地媒体库的索引格式（`bili-media.json`）此前只存在于
+`Services/LocalMedia/*` 与 `plan/tests/LM01-LM05`，界面上一个字都没有。
+
+处理：
+- `Pages/DownloadPage.xaml` 的 `btnOpen` 文案「播放本地视频」→「打开视频」；提示（字幕和弹幕需要手动加载）与
+  `ImportCollectionButton` 在标签栏的位置不变。
+- `Assets/Text/help.md`（设置 → 帮助 页渲染这份文件）新增 `## 本地媒体库索引`：自动扫描的口径
+  （后缀白名单、最多 64 层、按相对路径排序、`auto-<文件夹名>`）、索引文件的位置与相对路径规则、
+  `bili-media.json` 的完整示例与字段表、扩展名/`format`/`default` 的校验规则、失败提示的形状
+  （如 `schemaVersion must be 1`、`... file was not found: '...'`），以及播放时的行为
+  （`default` 决定默认轨道、弹幕按 `enabledByDefault` 自动勾选、字幕在 本地轨道 里手切、
+  索引只在导入/打开时读、改完重新打开集合即生效）。内容按 `LocalMediaValidator`、
+  `LocalMediaManifestBuilder`、`LocalMediaFolderScanner`、`LocalMediaPlaybackAdapter` 和 `PlayerControl`
+  的本地轨道分支核对过，不引外部文档；`poster` 只校验存在、当前界面还没用到，文档里照实写。
+
+`plan/tests/recovery` 加一条：下载页的单文件入口显示「打开视频」、不再出现「播放本地视频」（恢复旧文案会失败）；
+`plan/tests/settings1` 加两条：帮助页有 `## 本地媒体库索引` 且带 `bili-media.json`/`schemaVersion`，
+示例里是相对路径与 `enabledByDefault`。
+
+验收（离线；真机未验证）：`plan/tests/recovery` PASS 353（把文案改回「播放本地视频」时 failures=1）；
+`plan/tests/settings1` PASS 46（把 `bili-media.json` 换成别的记号时 FAIL 1/46）；
+`build-release-x64.ps1 -Fast -NoVersionBump` 0 错误（只有既有的 WMC1500/WMC1506/PRI257）。
+真机上要看 设置 → 帮助 里这一段渲染（树示例与 JSON 两份代码块、字段表格、"自动扫描/索引文件/规则/播放行为"
+四个小标题），以及标签栏上的「打开视频」；本机的 Markdown 控件按包内 API（`CodeBlockResolver`/`CodeLanguage`）
+支持代码块，但没有设备就不能算验证过。

@@ -292,7 +292,9 @@ class Program
             && !downXaml.Contains("暂无离线视频"), "redundant download/local-library copy is gone");
         Check(downXaml.IndexOf("x:Name=\"ImportCollectionButton\"", StringComparison.Ordinal) >= 0
             && downXaml.IndexOf("x:Name=\"ImportCollectionButton\"", StringComparison.Ordinal) < downXaml.IndexOf("x:Name=\"btnOpen\"", StringComparison.Ordinal)
-            && downXaml.Contains("SavedCollectionsList"), "local-library actions sit in the tab row before 播放本地视频 and the saved list stays");
+            && downXaml.Contains("SavedCollectionsList"), "local-library actions sit in the tab row before 打开视频 and the saved list stays");
+        Check(downXaml.Contains(">打开视频</Button>") && !downXaml.Contains("播放本地视频"),
+            "the single-file entry reads 打开视频: it opens a picked file, it does not start a library item");
         var season = File.ReadAllText(Path.Combine(root.FullName, "src/BiliLite.UWP/Pages/SeasonDetailPage.xaml.cs")); Check(season.Contains("y.EpisodeID == item.id.ToString()"), "completed season episode-id predicate remains unchanged");
     }
     static async Task FinalAcceptance()

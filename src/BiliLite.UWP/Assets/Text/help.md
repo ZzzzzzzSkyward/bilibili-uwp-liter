@@ -119,6 +119,98 @@
 
 - 帮助 页显示本文件；关于 页显示当前安装包的版本和项目说明。
 
+## 本地媒体库索引
+
+下载页的 本地媒体库 一栏按文件夹导入集合。导入时选的文件夹就是集合的根目录：应用先找根目录里的 `bili-media.json`，找不到才按文件名扫一份最小清单。两条路径都不往文件夹写文件，导入过的集合记在应用自己的数据里（`LocalState\local-media-library.json`，不用手改），重新打开时再读一遍索引。
+
+### 自动扫描（没有 bili-media.json）
+
+- 递归列出根目录里的 `.mp4`、`.mkv`、`.mov`、`.webm`、`.avi`，最多 64 层；读不到的子目录跳过，根目录里能读到的照常扫描。
+- 结果按相对路径排序：一个视频一个条目，标题取文件名（不带扩展名），轨道名是 原文件。
+- 集合 id 是 `auto-<文件夹名>`，集合标题取文件夹名。
+- 只有一条视频轨道，没有音轨、字幕、弹幕、封面和自定义标题。目录简单时够用；多集或多轨请自己写索引。
+
+### 索引文件
+
+索引放在集合根目录，文件名固定 `bili-media.json`。所有路径都相对集合根目录、用 `/` 分隔（不要写 `\`，不要写盘符）：
+
+```
+Friends/
+  bili-media.json
+  poster.jpg
+  Episodes/
+    S01E01/
+      video.mkv
+      zh.srt
+      danmaku.xml
+```
+
+```
+{
+  "schemaVersion": 1,
+  "id": "friends-s1",
+  "title": "老友记 第一季",
+  "poster": "poster.jpg",
+  "items": [
+    {
+      "id": "s01e01",
+      "title": "第 1 集",
+      "videoTracks": [
+        { "id": "1080p", "path": "Episodes/S01E01/video.mkv", "label": "1080p", "default": true }
+      ],
+      "audioTracks": [],
+      "subtitleTracks": [
+        { "id": "zh", "path": "Episodes/S01E01/zh.srt", "label": "简体中文", "language": "zh", "format": "srt" }
+      ],
+      "danmakuTracks": [
+        { "id": "bili", "path": "Episodes/S01E01/danmaku.xml", "label": "Bilibili XML", "format": "bilibili-xml", "enabledByDefault": true }
+      ]
+    }
+  ]
+}
+```
+
+`items` 的顺序就是播放列表的顺序；本地媒体库列表和播放页按 `title` 显示集合与条目名。
+
+| 字段 | 必填 | 说明 |
+| --- | --- | --- |
+| `schemaVersion` | 是 | 固定 `1`，其他值直接拒绝 |
+| `id` | 是 | 集合标识；同一文件夹重新导入时按它和目录替换旧记录 |
+| `title` | 是 | 集合标题 |
+| `poster` | 否 | 封面，相对路径；写了就必须存在（当前界面还没用到，先留位） |
+| `items` | 是 | 条目（一集）列表，至少一条 |
+| `items[].id` | 是 | 条目标识，集合内不重复（不区分大小写），也是续播位置的键 |
+| `items[].title` | 是 | 集标题 |
+| `items[].videoTracks` | 是 | 视频轨道，至少一条 |
+| `items[].audioTracks` | 否 | 独立音轨；留空就用视频自带音频 |
+| `items[].subtitleTracks` | 否 | 字幕轨道，必须写 `format` |
+| `items[].danmakuTracks` | 否 | 弹幕轨道，`format` 固定 `bilibili-xml` |
+| 轨道的 `id` | 是 | 同一条目的同一组内不重复 |
+| 轨道的 `path` | 是 | 相对集合根目录、用 `/` 分隔 |
+| `label` | 否 | 播放器里显示的轨道名 |
+| `quality` / `language` | 否 | `label` 缺失时依次拿来显示 |
+| `format` | 字幕/弹幕必填 | 字幕 `srt`、`vtt`、`bilibili-json`；弹幕 `bilibili-xml` |
+| `default` | 否 | 视频/音轨/字幕最多一条 `true`；都不写就取第一条 |
+| `enabledByDefault` | 否 | 只对弹幕：这一集默认勾选并加载这条轨道 |
+
+### 规则与失败原因
+
+- 扩展名：视频 `.mp4`、`.mkv`、`.mov`、`.webm`、`.avi`；音频 `.aac`、`.m4a`、`.mp3`、`.flac`、`.wav`、`.ogg`；字幕 `srt` 对应 `.srt`、`vtt` 对应 `.vtt`、`bilibili-json` 对应 `.json`；弹幕只看 `.xml`。
+- `format` 与扩展名必须对得上，例如 `format` 写 `srt` 却指向 `.vtt` 会被拒绝。
+- `path` 不能是绝对路径、不能含 `..`、不能带盘符或冒号，必须落在集合根目录内；引用的文件必须真的存在。
+- `items` 不能为空，每条至少有一条视频轨道，同组的 `id` 不能重复；视频/音轨/字幕最多一条 `default`。
+- 打开文件靠导入时记下的文件夹访问授权；把集合搬走或换目录后要重新导入。
+- 校验失败时导入直接失败，提示里带原因（形如 `schemaVersion must be 1`、`Item 's01e01' must have at least one video track`、`... file was not found: 'Episodes/S01E01/video.mkv'`），按提示改 JSON 再导入。
+
+### 播放时的行为
+
+- 视频、音轨、字幕取标了 `default` 的轨道，没有标就取第一条；音轨留空时用视频内置音频，也可以在播放器的 本地轨道 → 音频轨道 里切回 视频内置音频。
+- 轨道名按 `label` → `quality` → `language` → 轨道 `id` 依次回退。
+- 字幕标了 `default` 的会在打开这一集时自动载入，也可以在播放器侧边栏 本地轨道 → 字幕轨道 → 选择字幕 里换一条或选 无。
+- 弹幕只有 `enabledByDefault` 的轨道会自动勾选并加载，其余在 本地轨道 → 弹幕轨道 → 弹幕轨道开关 里勾选。
+- 续播位置按集合 `id` + 条目 `id` 记；改了它们会从头开始播。
+- 索引只在导入和打开时读：改完 `bili-media.json`，在本地媒体库列表里重新点一次这个集合就会按新索引播放；列表里的标题和条目数仍是导入时记下的，改了 `id` 或 `title` 请重新导入。
+
 ## 快捷键
 
 ### 页面
